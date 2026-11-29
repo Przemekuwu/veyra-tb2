@@ -41,6 +41,8 @@ export interface ReservationSummary {
   id: EntityId;
   total: number;
   status: string;
+  // Cliente de la reserva cuando el servidor lo informa (id_usuario en la PC4).
+  userId?: EntityId;
 }
 export interface Reservation extends ReservationSummary {
   items: ReservationItem[];
@@ -66,18 +68,20 @@ export function canCancel(reservation: Reservation): boolean {
   return reservation.status === 'pendiente' && reservation.hasPayment === false;
 }
 
-export interface ReservationRequestItem { id_paquete: EntityId; cantidad_pasajeros: number }
-// Construye la solicitud sin permitir que el frontend imponga el precio, total o estado.
-export function reservationPayload(items: ReservationRequestItem[]) {
+export interface ReservationRequestItem { id_paquete: EntityId; cantidad_pasajeros: number; precio: number }
+// Construye el cuerpo de POST /reservas de la PC4: { id_usuario, items: [{ id_paquete, cantidad_pasajeros, subtotal }] }.
+// La PC4 no calcula precios: el subtotal sale del precio publicado del paquete y el servidor suma total_pagar.
+// El estado no se envía: el servidor asigna PENDIENTE.
+export function reservationPayload(userId: EntityId, items: ReservationRequestItem[]) {
   // Acota el tamaño de la solicitud y valida cantidades enteras antes de contactar al backend.
   if (items.length < 1 || items.length > 100) throw new Error('La reserva debe contener entre 1 y 100 paquetes.');
   for (const item of items) {
-    if (!item.id_paquete || !Number.isInteger(item.cantidad_pasajeros) || item.cantidad_pasajeros < 1 || item.cantidad_pasajeros > 10000) {
+    if (!item.id_paquete || !Number.isFinite(item.precio) || item.precio < 0 || !Number.isInteger(item.cantidad_pasajeros) || item.cantidad_pasajeros < 1 || item.cantidad_pasajeros > 10000) {
       throw new Error('Cada paquete debe tener entre 1 y 10 000 pasajeros.');
     }
   }
   // Reconstruye cada entrada para excluir campos extra, incluso si existen en el objeto original.
-  return { items: items.map(({ id_paquete, cantidad_pasajeros }) => ({ id_paquete, cantidad_pasajeros })) };
+  return { id_usuario: userId, items: items.map(({ id_paquete, cantidad_pasajeros, precio }) => ({ id_paquete, cantidad_pasajeros, subtotal: Math.round(precio * cantidad_pasajeros * 100) / 100 })) };
 }
 
 export function money(value: number): string {

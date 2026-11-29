@@ -22,14 +22,17 @@ export const apiContract: { verified: boolean; endpoints: Record<Endpoint, strin
   endpoints: {
     // Catálogo público y autenticación. apiRequest antepone la base configurada (por defecto, /api).
     packages: '/paquetes', package: '/paquetes/:id', categories: '/categorias', hotels: '/hoteles',
-    login: '/auth/login', register: '/auth/registro', me: '/auth/me', reserve: '/reservas', reservations: '/reservas',
+    // TB2: la API de la PC4 no tiene autenticación. El registro crea el usuario con POST /usuarios;
+    // no existen /auth/login ni /auth/me, por eso esas operaciones quedan deshabilitadas (null).
+    login: null, register: '/usuarios', me: null, reserve: '/reservas', reservations: '/reservas',
     // Los marcadores :id y :packageId se sustituyen con RequestOptions.params.
     // TB2: la API de la PC4 expone el itinerario en /itinerarios y todas las reseñas en /resenas
     // (Reviews.tsx filtra las del paquete por id_paquete).
-    reservation: '/reservas/:id', cancel: '/reservas/:id/cancelar', itinerary: '/paquetes/:id/itinerarios',
-    reviews: '/resenas', createReview: '/paquetes/:packageId/resenas', editReview: '/resenas/:id', deleteReview: '/resenas/:id',
+    // Cancelar = PUT /reservas/:id con estado_reserva CANCELADA (la PC4 no tiene /cancelar).
+    reservation: '/reservas/:id', cancel: '/reservas/:id', itinerary: '/paquetes/:id/itinerarios',
+    reviews: '/resenas', createReview: '/resenas', editReview: '/resenas/:id', deleteReview: '/resenas/:id',
     // Compartir una ruta no implica compartir la operación: cada llamada indica su método HTTP.
-    demoPayment: '/reservas/:id/pagos', updateProfile: '/usuarios/:id', createCategory: '/categorias', createHotel: '/hoteles', createPackage: '/paquetes',
+    demoPayment: null, updateProfile: '/usuarios/:id', createCategory: '/categorias', createHotel: '/hoteles', createPackage: '/paquetes',
     deletePackage: '/paquetes/:id', createItinerary: '/paquetes/:packageId/itinerario', adjustCapacity: '/paquetes/:packageId/cupos',
   },
 };

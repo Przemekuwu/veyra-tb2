@@ -1,29 +1,31 @@
-// Pruebas del token por pestaña, cierre de sesión y almacenamiento bloqueado.
+// Pruebas de la sesión local por pestaña, cierre de sesión y almacenamiento bloqueado.
 // Inyectan implementaciones mínimas de Storage para ejecutarse sin una pestaña real del navegador.
 import { describe, expect, test } from 'bun:test';
-import { readSessionToken, SESSION_TOKEN_KEY, writeSessionToken } from './session-storage';
+import { readSessionUser, SESSION_USER_KEY, writeSessionUser } from './session-storage';
 
-describe('Tab session token storage', () => {
-  test('persists only the token and clears it on logout', () => {
-    // El Map permite inspeccionar qué claves se guardaron y confirmar su eliminación al salir.
+const user = { id: '6ae52349d02bd08d021c6796', name: 'Test user', email: 'test@example.com', phone: null, role: '' };
+
+describe('Tab session user storage', () => {
+  test('persists only the user fields and clears them on logout', () => {
     const values = new Map<string, string>();
     const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); }, removeItem: (key: string) => { values.delete(key); } };
-    writeSessionToken('test-token', storage);
-    expect(readSessionToken(storage)).toBe('test-token');
-    expect([...values.keys()]).toEqual([SESSION_TOKEN_KEY]);
-    writeSessionToken(null, storage);
-    expect(readSessionToken(storage)).toBeNull();
+    writeSessionUser({ ...user, password: 'never-stored' } as typeof user, storage);
+    expect(readSessionUser(storage)).toEqual(user);
+    expect([...values.keys()]).toEqual([SESSION_USER_KEY]);
+    expect(values.get(SESSION_USER_KEY)).not.toContain('never-stored');
+    writeSessionUser(null, storage);
+    expect(readSessionUser(storage)).toBeNull();
   });
-  test('handles blocked storage without crashing authentication', () => {
-    // Simula restricciones del navegador: leer devuelve null y escribir no propaga la excepción.
+  test('handles blocked storage without crashing the session', () => {
     const blocked = { getItem: () => { throw new Error('Blocked'); }, setItem: () => { throw new Error('Blocked'); }, removeItem: () => { throw new Error('Blocked'); } };
-    expect(readSessionToken(blocked)).toBeNull();
-    expect(() => writeSessionToken('test-token', blocked)).not.toThrow();
+    expect(readSessionUser(blocked)).toBeNull();
+    expect(() => writeSessionUser(user, blocked)).not.toThrow();
   });
-  test('rejects empty or oversized stored values', () => {
-    // Comprueba los límites de lectura: un token debe tener contenido y no superar 8192 caracteres.
-    const storage = { getItem: () => ' '.repeat(3), setItem: () => {}, removeItem: () => {} };
-    expect(readSessionToken(storage)).toBeNull();
-    expect(readSessionToken({ ...storage, getItem: () => 'a'.repeat(8193) })).toBeNull();
+  test('rejects empty, corrupt or incomplete stored values', () => {
+    const storage = (value: string) => ({ getItem: () => value, setItem: () => {}, removeItem: () => {} });
+    expect(readSessionUser(storage('   '))).toBeNull();
+    expect(readSessionUser(storage('{invalid'))).toBeNull();
+    expect(readSessionUser(storage(JSON.stringify({ ...user, id: '' })))).toBeNull();
+    expect(readSessionUser(storage('a'.repeat(8193)))).toBeNull();
   });
 });

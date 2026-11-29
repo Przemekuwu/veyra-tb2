@@ -33,6 +33,14 @@ export function entityId(value: unknown): EntityId {
 }
 // La API de la PC4 (MongoDB) identifica cada documento con _id; el contrato original usaba id_<entidad>.
 function idOf(item: Record<string, unknown>, key: string): EntityId { return entityId(item[key] ?? item._id); }
+// Las escrituras de la PC4 responden { mensaje, <entidad>: documento }; devuelve el documento envuelto.
+// Solo desenvuelve si existe el texto mensaje, para no confundir un campo propio con la envoltura.
+function unwrap(value: unknown, key: string): Record<string, unknown> {
+  const item = object(value);
+  return typeof item.mensaje === 'string' && item[key] && typeof item[key] === 'object' ? object(item[key]) : item;
+}
+// MongoDB guarda los estados en mayúsculas (PENDIENTE); la interfaz los compara en minúsculas.
+function status(value: unknown): string { return string(value).trim().toLowerCase(); }
 // La API puede serializar importes decimales como texto o como Decimal128 de MongoDB ({ $numberDecimal });
 // los convierte sin aceptar NaN ni negativos.
 function number(value: unknown): number {
@@ -105,7 +113,7 @@ export function decodePage<T>(value: unknown, decode: (value: unknown) => T, lim
 }
 // Normaliza el rol del servidor para las comprobaciones de la interfaz; no concede permisos nuevos.
 export function decodeUser(value: unknown): User {
-  const item = object(value);
+  const item = unwrap(value, 'usuario');
    return { id: idOf(item, 'id_usuario'), name: string(item.nombre), email: string(item.email), phone: typeof item.telefono === 'string' ? item.telefono : null, role: optionalText(item.nombre_rol).trim().toLowerCase() };
 }
 // Las respuestas de acceso deben incluir tanto el token como una identidad de usuario válida.
@@ -115,13 +123,16 @@ export function decodeSession(value: unknown): Session {
 }
 // Permite leer listas resumidas sin exigir los items y pagos del detalle de una reserva.
 export function decodeReservationSummary(value: unknown): ReservationSummary {
-  const item = object(value);
-  return { id: entityId(item.id_reserva), total: number(item.total_pagar), status: string(item.estado_reserva) };
+  const item = unwrap(value, 'reserva');
+  const summary: ReservationSummary = { id: idOf(item, 'id_reserva'), total: number(item.total_pagar), status: status(item.estado_reserva) };
+  // La PC4 guarda el cliente de la reserva; permite comprobar que pertenece al usuario de la sesión.
+  if (item.id_usuario !== undefined && item.id_usuario !== null) summary.userId = entityId(item.id_usuario);
+  return summary;
 }
 // Una confirmación de cancelación puede devolver solo el identificador y el nuevo estado.
 export function decodeReservationStatus(value: unknown) {
-  const item = object(value);
-  return { id: entityId(item.id_reserva), status: string(item.estado_reserva) };
+  const item = unwrap(value, 'reserva');
+  return { id: idOf(item, 'id_reserva'), status: status(item.estado_reserva) };
 }
 // Lee un pago registrado por el backend; no calcula importes ni transforma su estado.
 export function decodePayment(value: unknown): Payment {
@@ -137,8 +148,9 @@ export function decodeDemoPayment(value: unknown): Payment {
 // El detalle exige entre 1 y 100 entradas, cada una con una cantidad válida de pasajeros.
 // Los datos de paquete o subtotales omitidos permanecen desconocidos, sin estimarlos en el cliente.
 export function decodeReservation(value: unknown): Reservation {
-  const item = object(value);
-  const items = array(item.items, value => {
+  const item = unwrap(value, 'reserva');
+  // La PC4 embebe los paquetes reservados en detalles; el contrato original los llamaba items.
+  const items = array(item.items ?? item.detalles, value => {
     const entry = object(value);
     const passengers = integer(entry.cantidad_pasajeros);
     if (passengers < 1 || passengers > 10000) throw new Error('El servidor devolvió una cantidad de pasajeros inválida.');
@@ -154,7 +166,7 @@ export function decodeReservation(value: unknown): Reservation {
 }
 // Limita la valoración a 1–5 y conserva autores desconocidos como null, sin crear identidades.
 export function decodeReview(value: unknown): Review {
-  const item = object(value);
+  const item = unwrap(value, 'resena');
   const rating = integer(item.calificacion);
   if (rating < 1 || rating > 5) throw new Error('El servidor devolvió una valoración inválida.');
   return { id: idOf(item, 'id_resena'), authorId: item.id_usuario === undefined ? null : entityId(item.id_usuario), authorName: optionalText(item.nombre_usuario) || null, rating, text: optionalText(item.comentario) };

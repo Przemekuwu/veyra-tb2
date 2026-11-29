@@ -1,18 +1,21 @@
 // Listado y detalle de reservas; ambas rutas se llaman desde main.tsx.
 // Tarjetas en .reservation-ticket y resumen en .reservation-payment de styles.css.
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeftIcon, CalendarBlankIcon, UsersThreeIcon, ArrowUpRightIcon, TicketIcon, ReceiptIcon, ClockIcon, CheckCircleIcon, XCircleIcon } from '@phosphor-icons/react';
 import { useAuth } from '../lib/auth';
 import { apiRequest, errorMessage, hasCapability } from '../lib/api';
-import { decodePage, decodeReservation, decodeReservationStatus, decodeReservationSummary } from '../lib/decoders';
-import { canCancel, dateLabel, money, type Reservation, type ReservationSummary } from '../lib/domain';
+import { array, decodePackage, decodeReservation, decodeReservationStatus, decodeReservationSummary, object } from '../lib/decoders';
+import { canCancel, dateLabel, money, type EntityId, type Reservation, type ReservationSummary, type TravelPackage } from '../lib/domain';
 import { useResource } from '../lib/use-resource';
 import { ActionLink, Notice } from '../components/ui';
 import { PaymentModal } from '../components/PaymentModal';
 import { paymentStatusLabel, reservationPresentation, STATUS_TONE } from '../lib/presentation';
 
-const decodeReservations = (value: unknown) => decodePage(value, decodeReservationSummary);
+// GET /paquetes permite mostrar el título y las fechas de los paquetes reservados (la reserva solo guarda id_paquete).
+const decodePackages = (value: unknown) => array(value, decodePackage);
+// Los _id de MongoDB son largos; la interfaz muestra sus últimos 6 caracteres como referencia legible.
+function reference(id: EntityId): string { const text = String(id); return text.length > 12 ? text.slice(-6).toUpperCase() : text; }
 
 // Página principal de reservas: encabezado y listado del usuario autenticado.
 export default function Reservations() {
@@ -22,14 +25,14 @@ export default function Reservations() {
       <div><span className="eyebrow">TU VIAJE, BIEN ORGANIZADO</span><h1>Mis reservas.</h1><p>Tus viajes, sus detalles y el siguiente paso. Todo en un solo lugar.</p></div>
       <ActionLink to="/paquetes" className="button-white">PROFE</ActionLink>
     </div>
-    {!session ? <SignInNotice /> : <ReservationList key={session.user.id} token={session.token} />}
+    {!session ? <SignInNotice /> : <ReservationList key={session.user.id} userId={session.user.id} />}
   </div>;
 }
 
 // Aviso para visitantes sin sesión; conserva el destino después de ingresar.
 function SignInNotice({ next = '/reservas' }: { next?: string }) {
-  return <Notice title="Tus viajes tienen su propio lugar">Inicia sesión para consultar tus reservas.
-    <div className="notice-action"><ActionLink to={`/ingresar?next=${encodeURIComponent(next)}`}>Iniciar sesión</ActionLink></div>
+  return <Notice title="Tus viajes tienen su propio lugar">Crea tu cuenta para reservar y consultar tus reservas.
+    <div className="notice-action"><ActionLink to={`/registro?next=${encodeURIComponent(next)}`}>Crear cuenta</ActionLink></div>
   </Notice>;
 }
 
@@ -54,26 +57,29 @@ function ReservationCard({ reservation }: { reservation: ReservationSummary }) {
   return <article className="reservation-ticket">
     <div className="ticket-symbol"><TicketIcon size={29} weight="light" aria-hidden="true" /></div>
     <div className="ticket-information">
-      <div className="ticket-reference"><span className="reservation-code">REFERENCIA #{reservation.id}</span><ReservationStatus status={reservation.status} /></div>
-      <h2>Reserva #{reservation.id}</h2><p>{reservationPresentation(reservation.status).description}</p>
+      <div className="ticket-reference"><span className="reservation-code">REFERENCIA #{reference(reservation.id)}</span><ReservationStatus status={reservation.status} /></div>
+      <h2>Reserva #{reference(reservation.id)}</h2><p>{reservationPresentation(reservation.status).description}</p>
     </div>
     <div className="ticket-total"><span>Importe de la reserva</span><strong>{money(reservation.total)}</strong>
-      <Link className="text-button" aria-label={`Ver detalle de la reserva ${reservation.id}`} to={`/reservas/${encodeURIComponent(reservation.id)}`}>Ver detalle <ArrowUpRightIcon aria-hidden="true" /></Link>
+      <Link className="text-button" aria-label={`Ver detalle de la reserva ${reference(reservation.id)}`} to={`/reservas/${encodeURIComponent(reservation.id)}`}>Ver detalle <ArrowUpRightIcon aria-hidden="true" /></Link>
     </div>
   </article>;
 }
 
 // Lista paginada de reservas; solo consulta datos, no registra pagos.
-function ReservationList({ token }: { token: string }) {
+// GET /reservas de la PC4 devuelve todas las reservas: se conservan las del usuario y se paginan en el navegador.
+function ReservationList({ userId }: { userId: EntityId }) {
   const [offset, setOffset] = useState(0);
   const limit = 12;
-  const resource = useResource('reservations', decodeReservations, `limit=${limit}&offset=${offset}`, token);
-  const hasNext = resource.data ? (resource.data.total !== null ? offset + resource.data.items.length < resource.data.total : resource.data.items.length === limit) : false;
+  const decodeOwn = useMemo(() => (value: unknown) => array(value, item => item).filter(item => String(object(item).id_usuario ?? '') === String(userId)).map(decodeReservationSummary), [userId]);
+  const all = useResource('reservations', decodeOwn);
+  const resource = { ...all, data: all.data ? { items: all.data.slice(offset, offset + limit), total: all.data.length } : null };
+  const hasNext = resource.data ? offset + limit < resource.data.total : false;
   return <>
     {resource.loading ? <ReservationSkeleton /> : resource.error ? <Notice title="No pudimos cargar tus reservas" error retry={resource.reload}>{resource.error}</Notice>
       : !resource.connected ? <Notice title="El servicio de reservas no está conectado">Tus reservas aparecerán aquí cuando el servicio esté disponible.</Notice>
       : resource.data?.items.length ? <>
-        <div className="reservation-list-heading"><span>{resource.data.items.length} {resource.data.items.length === 1 ? 'reserva en esta página' : 'reservas en esta página'}</span><p>Consulta el detalle para ver los paquetes, viajeros y pagos.</p></div>
+        <div className="reservation-list-heading"><span>{resource.data.total} {resource.data.total === 1 ? 'reserva' : 'reservas'}</span><p>Consulta el detalle para ver los paquetes, viajeros y pagos.</p></div>
         <div className="reservation-list">{resource.data.items.map(reservation => <ReservationCard key={reservation.id} reservation={reservation} />)}</div>
       </> : <div className="reservation-empty">
         <TicketIcon size={48} weight="light" aria-hidden="true" /><span className="eyebrow">EL PRIMER VIAJE ESTÁ POR DELANTE</span><h2>Todavía no tienes reservas.</h2>
@@ -94,7 +100,7 @@ export function ReservationDetails() {
   return <div className="page-container reservation-detail">
     <Link className="text-button" to="/reservas"><ArrowLeftIcon aria-hidden="true" /> Mis reservas</Link>
     <div className="reservation-detail-heading"><span className="eyebrow">CADA DETALLE, EN SU LUGAR</span><h1>Tu viaje, en detalle.</h1><p>Revisa los viajeros, las fechas y las opciones de tu reserva.</p></div>
-    {session ? <ReservationRecord key={`${session.user.id}-${id}`} token={session.token} id={id} /> : <SignInNotice next={`/reservas/${encodeURIComponent(id)}`} />}
+    {session ? <ReservationRecord key={`${session.user.id}-${id}`} userId={session.user.id} id={id} /> : <SignInNotice next={`/reservas/${encodeURIComponent(id)}`} />}
   </div>;
 }
 
@@ -139,8 +145,9 @@ function ReservationPayment({ reservation, disabled, paidPreview, onOpen }: { re
 }
 
 // Ficha de reserva, historial de pagos y cancelación. El modal es únicamente una vista previa local.
-function ReservationRecord({ token, id }: { token: string; id: string }) {
-  const resource = useResource('reservation', decodeReservation, '', token, { id });
+function ReservationRecord({ userId, id }: { userId: EntityId; id: string }) {
+  const resource = useResource('reservation', decodeReservation, '', undefined, { id });
+  const packages = useResource('packages', decodePackages);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -155,7 +162,8 @@ function ReservationRecord({ token, id }: { token: string; id: string }) {
     if (paidLocally || lock.current || resource.loading || resource.error || !resource.data || !canCancel(resource.data)) return;
     lock.current = true; setBusy(true); setError(null);
     try {
-      const result = await apiRequest('cancel', decodeReservationStatus, { method: 'PATCH', token, params: { id } });
+      // PC4: no existe /cancelar; PUT /reservas/:id cambia solo el estado de la reserva.
+      const result = await apiRequest('cancel', decodeReservationStatus, { method: 'PUT', params: { id }, body: { estado_reserva: 'CANCELADA' } });
       if (result.status !== 'cancelada') throw new Error('El servidor no confirmó la cancelación. Revisa el estado actualizado de tu reserva.');
       setSuccess(true); setConfirming(false); resource.reload();
     } catch (error) { setError(errorMessage(error)); resource.reload(); }
@@ -165,7 +173,13 @@ function ReservationRecord({ token, id }: { token: string; id: string }) {
   if (resource.loading && !resource.data) return <ReservationSkeleton count={1} />;
   if (resource.error && !resource.data) return <Notice title="No pudimos cargar esta reserva" error retry={resource.reload}>{resource.error}</Notice>;
   if (!resource.data) return <Notice title="La reserva no está disponible">Conecta el servicio para consultar su estado y sus detalles.</Notice>;
-  const reservation = resource.data;
+  // Sin autenticación en la PC4, la interfaz al menos evita mostrar reservas de otro cliente.
+  if (resource.data.userId !== undefined && String(resource.data.userId) !== String(userId)) return <Notice title="Esta reserva no pertenece a tu cuenta">Consulta tus reservas desde «Mis reservas».</Notice>;
+  const byId = new Map<string, TravelPackage>((packages.data ?? []).map(pkg => [String(pkg.id), pkg]));
+  const reservation: Reservation = { ...resource.data, items: resource.data.items.map(item => {
+    const pkg = byId.get(String(item.packageId));
+    return pkg ? { ...item, title: item.title ?? pkg.title, startsAt: item.startsAt ?? pkg.startsAt, endsAt: item.endsAt ?? pkg.endsAt } : item;
+  }) };
   const disabled = busy || resource.loading || Boolean(resource.error);
   const passengers = reservation.items.reduce((total, item) => total + item.passengers, 0);
   const demoPaid = reservation.payments.some(payment => payment.method === 'demo' && payment.status === 'aprobado_demo');
@@ -177,7 +191,7 @@ function ReservationRecord({ token, id }: { token: string; id: string }) {
     {resource.loading && <p className="reservation-refresh" role="status">Actualizando el estado de tu reserva…</p>}
     <div className="reservation-layout">
       <article className="reservation-record" aria-busy={resource.loading}>
-        <header className="reservation-overview"><div><span className="reservation-code">REFERENCIA #{reservation.id}</span><h2>Tu reserva #{reservation.id}</h2></div><ReservationStatus status={reservation.status} paidPreview={paidPreview} /></header>
+        <header className="reservation-overview"><div><span className="reservation-code">REFERENCIA #{reference(reservation.id)}</span><h2>Tu reserva #{reference(reservation.id)}</h2></div><ReservationStatus status={reservation.status} paidPreview={paidPreview} /></header>
         <p className="reservation-state-description">{paidPreview ? 'Pago completado en modo demo. Sin cobro real.' : reservationPresentation(reservation.status).description}</p>
         <div className="reservation-facts"><span><TicketIcon size={20} aria-hidden="true" />{reservation.items.length} {reservation.items.length === 1 ? 'paquete' : 'paquetes'}</span><span><UsersThreeIcon size={20} aria-hidden="true" />{passengers} {passengers === 1 ? 'viajero' : 'viajeros'}</span></div>
         {['pendiente', 'confirmada'].includes(reservation.status) && <ol className="reservation-progress" aria-label="Estado de la reserva">
@@ -193,7 +207,7 @@ function ReservationRecord({ token, id }: { token: string; id: string }) {
         {success && <p className="feedback-success" role="status"><CheckCircleIcon size={20} aria-hidden="true" />Tu reserva fue cancelada.</p>}
         {error && <p role="alert" className="form-error">{error}</p>}
         {!paidPreview && canCancel(reservation) && hasCapability('cancel') && <section className="cancellation">
-          {confirming ? <><h3>¿Quieres cancelar esta reserva?</h3><p>Solo se pueden cancelar reservas pendientes sin pagos. El servidor verificará las condiciones y devolverá los cupos.</p>
+          {confirming ? <><h3>¿Quieres cancelar esta reserva?</h3><p>Solo se pueden cancelar reservas pendientes sin pagos. Su estado cambiará a CANCELADA.</p>
             <div className="button-row"><button className="button button-danger" disabled={disabled} onClick={cancel}>{busy ? 'Cancelando…' : 'Sí, cancelar reserva'}</button><button className="text-button" disabled={disabled} onClick={() => setConfirming(false)}>Mantener mi reserva</button></div>
           </> : <><h3>¿Cambió tu plan?</h3><p>Mientras la reserva esté pendiente y sin pagos, puedes cancelarla.</p><button className="text-button cancellation-link" disabled={disabled} onClick={() => setConfirming(true)}>Cancelar reserva</button></>}
         </section>}

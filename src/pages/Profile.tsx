@@ -11,7 +11,7 @@ import type { Session } from '../lib/domain';
 
 export default function Profile() {
   const { session, setSession } = useAuth();
-  return <div className="page-container profile-page"><div className="page-heading"><span className="eyebrow">TU CUENTA</span><h1>Tu perfil.</h1><p>Actualiza tu nombre, correo electrónico o teléfono. Tu rol y contraseña no se modifican aquí.</p></div>{session ? <ProfileForm session={session} update={setSession} /> : <Notice title="Inicia sesión para ver tu perfil"><Link to="/ingresar">Iniciar sesión</Link></Notice>}</div>;
+  return <div className="page-container profile-page"><div className="page-heading"><span className="eyebrow">TU CUENTA</span><h1>Tu perfil.</h1><p>Actualiza tu nombre, correo electrónico o teléfono. Tu rol y contraseña no se modifican aquí.</p></div>{session ? <ProfileForm session={session} update={setSession} /> : <Notice title="Crea tu cuenta para ver tu perfil"><Link to="/registro?next=%2Fperfil">Crear cuenta</Link></Notice>}</div>;
 }
 // Formulario de datos personales; no permite modificar el rol ni la contraseña.
 function ProfileForm({ session, update }: { session: Session; update: (session: Session) => void }) {
@@ -25,7 +25,8 @@ function ProfileForm({ session, update }: { session: Session; update: (session: 
     try {
       const body = profilePayload(new FormData(event.currentTarget), session.user);
       lock.current = true; setBusy(true); setError(null); setSuccess(false);
-      const user = await apiRequest('updateProfile', decodeUser, { method: 'PATCH', body, token: session.token, params: { id: String(session.user.id) } });
+      // PC4: PUT /usuarios/:id responde { mensaje, usuario } sin la contraseña.
+      const user = await apiRequest('updateProfile', decodeUser, { method: 'PUT', body, params: { id: String(session.user.id) } });
       // Actualizar el perfil no cambia el rol; algunas respuestas omiten los campos relacionados.
       user.role = user.role || session.user.role;
       update({ ...session, user }); setSuccess(true);

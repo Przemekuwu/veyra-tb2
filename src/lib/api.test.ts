@@ -64,11 +64,11 @@ describe('API client transport', () => {
   test('does not interpret rejected login credentials as an expired session', async () => {
     // La solicitud no lleva token: conserva el error de acceso en vez del mensaje de caducidad.
     fetchSpy = spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ error: 'Invalid credentials.' }, { status: 401 }));
-    await expect(createApiClient('/api').apiRequest('login', decode)).rejects.toThrow('Invalid credentials.');
+    await expect(createApiClient('/api').apiRequest('register', decode)).rejects.toThrow('Invalid credentials.');
   });
   test('marks protected unauthorized requests as expired', async () => {
     fetchSpy = spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ error: 'Unauthorized.' }, { status: 401 }));
-    await expect(createApiClient('/api').apiRequest('me', decode, { token: 'expired-token' })).rejects.toThrow('Tu sesión ha caducado.');
+    await expect(createApiClient('/api').apiRequest('reservations', decode, { token: 'expired-token' })).rejects.toThrow('Tu sesión ha caducado.');
   });
   test('rejects unresolved IDs before issuing a request', async () => {
     // Además de lanzar un error, debe impedir que fetch reciba una ruta con :id sin sustituir.
@@ -77,12 +77,12 @@ describe('API client transport', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
   test('keeps unverified capabilities disabled', () => {
-    expect(createApiClient('/api', { ...apiContract, verified: false }).hasCapability('login')).toBe(false);
+    expect(createApiClient('/api', { ...apiContract, verified: false }).hasCapability('register')).toBe(false);
   });
   test('rejects direct remote HTTP requests, keeping credentials on the proxy path', async () => {
     // Comprueba la protección del cliente ante HTTP remoto; no comprueba el enlace interno del proxy.
     fetchSpy = spyOn(globalThis, 'fetch');
-    await expect(createApiClient('http://20.106.154.149/api').apiRequest('login', decode)).rejects.toThrow('HTTPS');
+    await expect(createApiClient('http://20.106.154.149/api').apiRequest('register', decode)).rejects.toThrow('HTTPS');
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

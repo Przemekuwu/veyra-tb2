@@ -115,8 +115,25 @@ describe('Verified Swagger decoders', () => {
     expect(() => decodeReservation({ ...summary, items: [{ ...item, cantidad_pasajeros: 0 }] })).toThrow();
     expect(() => decodePackage({ ...packageResponse, precio: 'invalid' })).toThrow();
   });
-  test('sends only server-authorized booking fields', () => {
-    // El cliente envía IDs y pasajeros; el backend es responsable de calcular precios, total y estado.
-    expect(reservationPayload([{ id_paquete: 37, cantidad_pasajeros: 2 }])).toEqual({ items: [{ id_paquete: 37, cantidad_pasajeros: 2 }] });
+  test('builds the PC4 booking body with the session user and the published price subtotal', () => {
+    // El estado no se envía (el servidor asigna PENDIENTE) y se descartan campos extra.
+    expect(reservationPayload('u1', [{ id_paquete: 'p1', cantidad_pasajeros: 3, precio: 1331.9, extra: 1 } as never]))
+      .toEqual({ id_usuario: 'u1', items: [{ id_paquete: 'p1', cantidad_pasajeros: 3, subtotal: 3995.7 }] });
+    expect(() => reservationPayload('u1', [{ id_paquete: 'p1', cantidad_pasajeros: 1, precio: Number.NaN }])).toThrow();
+  });
+  test('reads PC4 write responses wrapped in { mensaje, entity }', () => {
+    const oid = '6ae52349d02bd08d021c6796';
+    const user = decodeUser({ mensaje: 'Usuario registrado con éxito', usuario: { _id: oid, nombre: 'Ana', email: 'ana@example.com', telefono: null, fecha_registro: '2026-11-29T00:00:00.000Z' } });
+    expect(user).toEqual({ id: oid, name: 'Ana', email: 'ana@example.com', phone: null, role: '' });
+    const reservation = decodeReservation({ mensaje: 'Reserva creada con éxito', reserva: { _id: 'r1', id_usuario: oid, estado_reserva: 'PENDIENTE',
+      detalles: [{ id_paquete: 'p1', cantidad_pasajeros: 2, subtotal: { $numberDecimal: '2663.80' } }], pagos: [], total_pagar: { $numberDecimal: '2663.80' } } });
+    expect(reservation.id).toBe('r1');
+    expect(reservation.status).toBe('pendiente');
+    expect(reservation.userId).toBe(oid);
+    expect(reservation.total).toBe(2663.8);
+    expect(reservation.items[0].subtotal).toBe(2663.8);
+    expect(canCancel(reservation)).toBe(true);
+    expect(decodeReservationStatus({ mensaje: 'Reserva actualizado con éxito', reserva: { _id: 'r1', estado_reserva: 'CANCELADA' } })).toEqual({ id: 'r1', status: 'cancelada' });
+    expect(decodeReview({ mensaje: 'Reseña publicada con éxito', resena: { _id: 'v1', id_usuario: oid, id_paquete: 'p1', calificacion: 4, comentario: null } }).id).toBe('v1');
   });
 });
