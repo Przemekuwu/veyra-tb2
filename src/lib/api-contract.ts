@@ -24,8 +24,10 @@ export const apiContract: { verified: boolean; endpoints: Record<Endpoint, strin
     packages: '/paquetes', package: '/paquetes/:id', categories: '/categorias', hotels: '/hoteles',
     login: '/auth/login', register: '/auth/registro', me: '/auth/me', reserve: '/reservas', reservations: '/reservas',
     // Los marcadores :id y :packageId se sustituyen con RequestOptions.params.
-    reservation: '/reservas/:id', cancel: '/reservas/:id/cancelar', itinerary: '/paquetes/:id/itinerario',
-    reviews: '/paquetes/:packageId/resenas', createReview: '/paquetes/:packageId/resenas', editReview: '/resenas/:id', deleteReview: '/resenas/:id',
+    // TB2: la API de la PC4 expone el itinerario en /itinerarios y todas las reseñas en /resenas
+    // (Reviews.tsx filtra las del paquete por id_paquete).
+    reservation: '/reservas/:id', cancel: '/reservas/:id/cancelar', itinerary: '/paquetes/:id/itinerarios',
+    reviews: '/resenas', createReview: '/paquetes/:packageId/resenas', editReview: '/resenas/:id', deleteReview: '/resenas/:id',
     // Compartir una ruta no implica compartir la operación: cada llamada indica su método HTTP.
     demoPayment: '/reservas/:id/pagos', updateProfile: '/usuarios/:id', createCategory: '/categorias', createHotel: '/hoteles', createPackage: '/paquetes',
     deletePackage: '/paquetes/:id', createItinerary: '/paquetes/:packageId/itinerario', adjustCapacity: '/paquetes/:packageId/cupos',

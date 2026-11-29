@@ -1,19 +1,20 @@
 // Sección de reseñas del detalle de paquete. Estilos: .reviews-section, .review-list y .review-form.
 // Cambia aquí las tarjetas y el formulario; las estrellas y avatares están en ReviewRating.tsx.
-import { useRef, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { StarIcon, PencilSimpleIcon } from '@phosphor-icons/react';
 import { useAuth } from '../lib/auth';
 import { apiRequest, errorMessage, hasCapability } from '../lib/api';
-import { array, decodeReview } from '../lib/decoders';
+import { array, decodeReview, object } from '../lib/decoders';
 import { useResource } from '../lib/use-resource';
 import type { Review } from '../lib/domain';
 import { Notice } from './ui';
 import { RatingStars, StarRating, TravelerAvatar } from './ReviewRating';
 
-const decodeReviews = (value: unknown) => array(value, decodeReview);
 export function Reviews({ packageId }: { packageId: string }) {
   const { session } = useAuth();
+  // GET /resenas de la PC4 devuelve todas las reseñas; se conservan solo las de este paquete.
+  const decodeReviews = useMemo(() => (value: unknown) => array(value, item => item).filter(item => String(object(item).id_paquete ?? '') === packageId).map(decodeReview), [packageId]);
   const reviews = useResource('reviews', decodeReviews, '', undefined, { packageId });
   const [editing, setEditing] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);

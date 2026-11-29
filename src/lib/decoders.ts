@@ -30,9 +30,13 @@ export function entityId(value: unknown): EntityId {
   if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return value;
   throw new Error('El servidor devolvió un identificador inválido.');
 }
-// La API puede serializar importes decimales como texto; los convierte sin aceptar NaN ni negativos.
+// La API de la PC4 (MongoDB) identifica cada documento con _id; el contrato original usaba id_<entidad>.
+function idOf(item: Record<string, unknown>, key: string): EntityId { return entityId(item[key] ?? item._id); }
+// La API puede serializar importes decimales como texto o como Decimal128 de MongoDB ({ $numberDecimal });
+// los convierte sin aceptar NaN ni negativos.
 function number(value: unknown): number {
-  const result = typeof value === 'string' && value.trim() ? Number(value) : value;
+  const raw = value && typeof value === 'object' && '$numberDecimal' in value ? (value as { $numberDecimal: unknown }).$numberDecimal : value;
+  const result = typeof raw === 'string' && raw.trim() ? Number(raw) : raw;
   if (typeof result !== 'number' || !Number.isFinite(result) || result < 0) throw new Error('El servidor devolvió un valor numérico inválido.');
   return result;
 }
@@ -58,12 +62,12 @@ export function array<T>(value: unknown, decode: (value: unknown) => T): T[] {
 // Traduce los nombres del contrato de categorías al modelo compartido por catálogo y formularios.
 export function decodeCategory(value: unknown): Category {
   const item = object(value);
-  return { id: entityId(item.id_categoria), name: string(item.nombre_categoria), description: optionalText(item.descripcion) };
+  return { id: idOf(item, 'id_categoria'), name: string(item.nombre_categoria), description: optionalText(item.descripcion) };
 }
 // Una capacidad omitida se interpreta como 0; ubicación y nombre siguen siendo obligatorios.
 export function decodeHotel(value: unknown): Hotel {
   const item = object(value);
-  return { id: entityId(item.id_hotel), name: string(item.nombre), location: string(item.ubicacion), capacity: integer(item.capacidad_disponible ?? 0) };
+  return { id: idOf(item, 'id_hotel'), name: string(item.nombre), location: string(item.ubicacion), capacity: integer(item.capacidad_disponible ?? 0) };
 }
 // El itinerario puede llegar dentro del paquete o desde su endpoint específico.
 export function decodeItineraryDay(value: unknown) {
@@ -75,14 +79,14 @@ export function decodeItineraryDay(value: unknown) {
 export function decodePackage(value: unknown): TravelPackage {
   const item = object(value);
   return {
-    id: entityId(item.id_paquete), title: string(item.titulo), description: optionalText(item.descripcion),
+    id: idOf(item, 'id_paquete'), title: string(item.titulo), description: optionalText(item.descripcion),
     imageUrl: imageUrl(item.imagen_url), imageCredit: optionalText(item.imagen_credito),
     imageSource: imageUrl(item.imagen_fuente), imageLicenseUrl: imageUrl(item.imagen_licencia_url),
-    category: item.nombre_categoria ? decodeCategory({ id_categoria: item.id_categoria, nombre_categoria: item.nombre_categoria }) : null,
-    hotel: item.nombre_hotel ? decodeHotel({ id_hotel: item.id_hotel, nombre: item.nombre_hotel, ubicacion: item.ubicacion, capacidad_disponible: item.capacidad_disponible_hotel }) : null,
+    category: item.nombre_categoria ? decodeCategory({ id_categoria: item.id_categoria ?? item.nombre_categoria, nombre_categoria: item.nombre_categoria }) : null,
+    hotel: item.nombre_hotel ? decodeHotel({ id_hotel: item.id_hotel ?? item.nombre_hotel, nombre: item.nombre_hotel, ubicacion: item.ubicacion, capacidad_disponible: item.capacidad_disponible_hotel }) : null,
     startsAt: date(item.fecha_inicio), endsAt: date(item.fecha_fin),
     pricePerPassenger: number(item.precio), availableSpots: integer(item.stock_cupos),
-    itinerary: array(item.itinerario ?? [], decodeItineraryDay),
+    itinerary: array(item.itinerario ?? item.itinerarios ?? [], decodeItineraryDay),
   };
 }
 // Compatibiliza listas simples y respuestas { items, limit, offset, total } con un único modelo.
@@ -96,7 +100,7 @@ export function decodePage<T>(value: unknown, decode: (value: unknown) => T, lim
 // Normaliza el rol del servidor para las comprobaciones de la interfaz; no concede permisos nuevos.
 export function decodeUser(value: unknown): User {
   const item = object(value);
-   return { id: entityId(item.id_usuario), name: string(item.nombre), email: string(item.email), phone: typeof item.telefono === 'string' ? item.telefono : null, role: optionalText(item.nombre_rol).trim().toLowerCase() };
+   return { id: idOf(item, 'id_usuario'), name: string(item.nombre), email: string(item.email), phone: typeof item.telefono === 'string' ? item.telefono : null, role: optionalText(item.nombre_rol).trim().toLowerCase() };
 }
 // Las respuestas de acceso deben incluir tanto el token como una identidad de usuario válida.
 export function decodeSession(value: unknown): Session {
@@ -147,5 +151,5 @@ export function decodeReview(value: unknown): Review {
   const item = object(value);
   const rating = integer(item.calificacion);
   if (rating < 1 || rating > 5) throw new Error('El servidor devolvió una valoración inválida.');
-  return { id: entityId(item.id_resena), authorId: item.id_usuario === undefined ? null : entityId(item.id_usuario), authorName: optionalText(item.nombre_usuario) || null, rating, text: optionalText(item.comentario) };
+  return { id: idOf(item, 'id_resena'), authorId: item.id_usuario === undefined ? null : entityId(item.id_usuario), authorName: optionalText(item.nombre_usuario) || null, rating, text: optionalText(item.comentario) };
 }
