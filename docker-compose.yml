@@ -1,0 +1,24 @@
+# Veyra - Capa de Presentación (TB2): contenedor veyra-frontend en GitHub Codespaces
+services:
+  frontend:
+    build: .
+    image: veyra-frontend:1.0
+    container_name: veyra-frontend
+    ports:
+      - "8080:80"
+    environment:
+      API_UPSTREAM: ${API_UPSTREAM:-http://20.106.154.149}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+      - /etc/nginx/conf.d
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 512M
