@@ -30,7 +30,7 @@ server {
         return 200 "ok\n";
     }
 
-    # Integración: /api/* se reenvía a la VM de aplicación (API REST de la PC4).
+    # Integración: /api/* se reenvía al contenedor veyra-backend (API REST de la PC4) por la red veyra-net.
     location /api/ {
         limit_req zone=api_limit burst=40 nodelay;
         proxy_pass ${API_UPSTREAM}/api/;

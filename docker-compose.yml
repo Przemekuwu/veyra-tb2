@@ -1,13 +1,21 @@
-# Veyra - Capa de Presentación (TB2): contenedor veyra-frontend en GitHub Codespaces
+# Veyra - Arquitectura de 3 capas en contenedores Docker (TB2)
+#   Presentación: veyra-frontend  (Nginx + SPA React)  -> único puerto publicado (8080)
+#   Aplicación:   veyra-backend   (Node.js 20 + Express, PC4)
+#   Datos:        veyra-mongo     (MongoDB 8.0, PC3)
+# Las tres capas se comunican por la red privada veyra-net usando el nombre de cada servicio.
 services:
+  # ---------------- Capa de Presentación (TB2) ----------------
   frontend:
     build: .
     image: veyra-frontend:1.0
     container_name: veyra-frontend
     ports:
-      - "8080:80"
+      - "8080:80"                      # Codespaces lo publica por HTTPS
     environment:
-      API_UPSTREAM: ${API_UPSTREAM:-http://20.106.154.149}
+      API_UPSTREAM: http://backend:3000   # Nginx reenvía /api/ al contenedor de la API
+    depends_on:
+      backend:
+        condition: service_healthy
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -17,8 +25,58 @@ services:
       - /etc/nginx/conf.d
     security_opt:
       - no-new-privileges:true
-    deploy:
-      resources:
-        limits:
-          cpus: "1.5"
-          memory: 512M
+    cpus: "1.0"
+    mem_limit: 256m
+    networks:
+      - veyra-net
+
+  # ---------------- Capa de Aplicación (PC4) ----------------
+  backend:
+    build: ./backend
+    image: veyra-backend:1.0
+    container_name: veyra-backend
+    environment:
+      PORT: "3000"
+      MONGO_URI: mongodb://mongo:27017
+      DB_NAME: veyra_db
+    ports:
+      - "127.0.0.1:3000:3000"          # solo para pruebas internas (curl / Postman); no es público
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cpus: "1.0"
+    mem_limit: 512m
+    networks:
+      - veyra-net
+
+  # ---------------- Capa de Datos (PC3) ----------------
+  mongo:
+    image: mongo:8.0
+    container_name: veyra-mongo
+    command: ["--wiredTigerCacheSizeGB", "1"]
+    ports:
+      - "127.0.0.1:27017:27017"        # solo accesible desde el host (mongosh / Compass)
+    volumes:
+      - veyra_data:/data/db            # datos persistentes
+      - ./db/init:/docker-entrypoint-initdb.d:ro   # restaura veyra_db en el primer arranque
+      - ./db/seed:/seed:ro             # respaldo veyra_db.archive (mongodump de la PC3/PC4)
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    cpus: "1.5"
+    mem_limit: 2g
+    networks:
+      - veyra-net
+
+networks:
+  veyra-net:
+    driver: bridge
+
+volumes:
+  veyra_data:
