@@ -1,5 +1,5 @@
 {
-  "name": "Veyra TB2 - Capa de Presentación",
+  "name": "Veyra TB2 - 3 capas en Docker",
   "image": "mcr.microsoft.com/devcontainers/base:ubuntu-22.04",
   "features": {
     "ghcr.io/devcontainers/features/docker-in-docker:2": {}
@@ -9,11 +9,20 @@
     "memory": "8gb",
     "storage": "32gb"
   },
+  "postCreateCommand": "bash scripts/crear-env.sh",
   "forwardPorts": [8080],
   "portsAttributes": {
     "8080": {
       "label": "veyra-frontend (Nginx)",
       "onAutoForward": "notify"
+    },
+    "3000": {
+      "label": "veyra-backend (API, solo interno)",
+      "onAutoForward": "silent"
+    },
+    "27017": {
+      "label": "veyra-mongo (solo interno)",
+      "onAutoForward": "silent"
     }
   }
 }

@@ -1,8 +1,9 @@
 # Veyra - Arquitectura de 3 capas en contenedores Docker (TB2)
-#   Presentación: veyra-frontend  (Nginx + SPA React)  -> único puerto publicado (8080)
+#   Presentación: veyra-frontend  (Nginx + SPA React, TB2)  -> único puerto publicado (8080)
 #   Aplicación:   veyra-backend   (Node.js 20 + Express, PC4)
-#   Datos:        veyra-mongo     (MongoDB 8.0, PC3)
+#   Datos:        veyra-mongo     (MongoDB 8.0 con --auth, PC3/PC4)
 # Las tres capas se comunican por la red privada veyra-net usando el nombre de cada servicio.
+# Las claves se leen del archivo .env (no se sube a GitHub): créalo con  bash scripts/crear-env.sh
 services:
   # ---------------- Capa de Presentación (TB2) ----------------
   frontend:
@@ -10,7 +11,7 @@ services:
     image: veyra-frontend:1.0
     container_name: veyra-frontend
     ports:
-      - "8080:80"                      # Codespaces lo publica por HTTPS
+      - "8080:80"                         # Codespaces lo publica por HTTPS
     environment:
       API_UPSTREAM: http://backend:3000   # Nginx reenvía /api/ al contenedor de la API
     depends_on:
@@ -36,19 +37,20 @@ services:
     image: veyra-backend:1.0
     container_name: veyra-backend
     environment:
-      PORT: "3000"
-      MONGO_URI: mongodb://mongo:27017
-      DB_NAME: veyra_db
+      PORT: 3000
+      DB_NAME: ${DB_NAME}
+      # La API se autentica con el usuario de la aplicación (solo readWrite sobre veyra_db)
+      MONGO_URI: mongodb://${MONGO_APP_USER}:${MONGO_APP_PASSWORD}@mongo:27017/${DB_NAME}?authSource=${DB_NAME}
     ports:
-      - "127.0.0.1:3000:3000"          # solo para pruebas internas (curl / Postman); no es público
+      - "127.0.0.1:3000:3000"             # solo pruebas internas (curl / Postman); no es público
     depends_on:
       mongo:
         condition: service_healthy
+    cpus: "1.0"
+    mem_limit: 512m
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
-    cpus: "1.0"
-    mem_limit: 512m
     networks:
       - veyra-net
 
@@ -56,24 +58,27 @@ services:
   mongo:
     image: mongo:8.0
     container_name: veyra-mongo
-    command: ["--wiredTigerCacheSizeGB", "1"]
+    command: ["--auth", "--wiredTigerCacheSizeGB", "1"]   # --auth: exige usuario y contraseña
+    env_file: .env                        # claves que usan los scripts de inicialización
     ports:
-      - "127.0.0.1:27017:27017"        # solo accesible desde el host (mongosh / Compass)
+      - "127.0.0.1:27017:27017"           # solo accesible desde el host (mongosh / Compass)
     volumes:
-      - veyra_data:/data/db            # datos persistentes
-      - ./db/init:/docker-entrypoint-initdb.d:ro   # restaura veyra_db en el primer arranque
-      - ./db/seed:/seed:ro             # respaldo veyra_db.archive (mongodump de la PC3/PC4)
+      - veyra_data:/data/db               # datos persistentes
+      - ./db/init:/docker-entrypoint-initdb.d:ro   # 1er arranque: crea usuarios y restaura veyra_db
+      - ./db/init:/scripts:ro             # crear-usuarios.js disponible como en la PC4
+      - ./db/seed:/seed:ro                # respaldo veyra_db.archive (mongodump de la PC3/PC4)
+    cpus: "1.5"
+    mem_limit: 2g
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 10s
       timeout: 5s
       retries: 5
     restart: unless-stopped
-    cpus: "1.5"
-    mem_limit: 2g
     networks:
       - veyra-net
 
+# Red privada entre las 3 capas
 networks:
   veyra-net:
     driver: bridge

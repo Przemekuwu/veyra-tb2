@@ -8,3 +8,6 @@ test-results/
 .vercel/
 .playwright-mcp/
 .vercel
+
+# TB2: respaldo de la base de datos (contiene datos reales)
+*.archive
