@@ -9,7 +9,7 @@ const packageResponse = {
   id_paquete: 37, id_categoria: 9, id_hotel: 43,
   titulo: 'Tour package', descripcion: null, precio: '367.50', stock_cupos: 11,
   fecha_inicio: '2027-10-02', fecha_fin: '2027-10-06',
-  nombre_categoria: 'Adventure', nombre_hotel: 'Test hotel', ubicacion: 'Lima', capacidad_disponible_hotel: 21,
+  nombre_categoria: 'Adventure', nombre_hotel: 'Test hotel', ubicacion: 'Test city', capacidad_disponible_hotel: 21,
 };
 const userResponse = { id_usuario: 10, nombre: 'Test user', email: 'test@example.com', telefono: null, nombre_rol: 'Administrador' };
 const summary = { id_reserva: 20, estado_reserva: 'pendiente', total_pagar: '735.00' };
@@ -20,7 +20,7 @@ describe('Verified Swagger decoders', () => {
   test('reads flat package joins and decimal prices without invented image fields', () => {
     const pkg = decodePackage(packageResponse);
     expect(pkg.category?.name).toBe('Adventure');
-    expect(pkg.hotel).toEqual({ id: 43, name: 'Test hotel', location: 'Lima', capacity: 21 });
+    expect(pkg.hotel).toEqual({ id: 43, name: 'Test hotel', location: 'Test city', capacity: 21 });
     expect(pkg.pricePerPassenger).toBe(367.5);
     expect(pkg.itinerary).toEqual([]);
     expect(pkg.description).toBe('');
@@ -47,6 +47,18 @@ describe('Verified Swagger decoders', () => {
       expect(pkg.imageSource).toBeNull();
       expect(pkg.imageLicenseUrl).toBeNull();
     }
+  });
+  test('reads MongoDB packages from the PC4 API with _id and a referential destination photo', () => {
+    // La PC4 identifica con _id, embebe los itinerarios y no guarda imagen_url.
+    const pkg = decodePackage({ _id: '6ae52349d02bd08d021c6796', titulo: 'Luna de miel en Cusco 6D/5N', precio: 1331.9, stock_cupos: 9,
+      fecha_inicio: '2026-05-01T00:00:00.000Z', fecha_fin: '2026-05-06T00:00:00.000Z', nombre_categoria: 'Romántico',
+      nombre_hotel: 'Lodge Plaza Mayor Cusco', ubicacion: 'Jr. Arequipa 111, Cusco',
+      itinerarios: [{ dia_numero: 1, titulo_actividad: 'Llegada', descripcion_actividad: null }] });
+    expect(pkg.id).toBe('6ae52349d02bd08d021c6796');
+    expect(pkg.itinerary).toHaveLength(1);
+    expect(pkg.imageUrl).toContain('Plaza_de_Cusco');
+    expect(pkg.imageCredit).toContain('Wikimedia Commons');
+    expect(pkg.imageLicenseUrl).toMatch(/^https:\/\/creativecommons\.org\//);
   });
   test('decodes itineraries from their separate endpoint', () => {
     expect(decodeItineraryDay({ dia_numero: 1, titulo_actividad: 'Arrival', descripcion_actividad: null }))

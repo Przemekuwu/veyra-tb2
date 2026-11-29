@@ -1,3 +1,4 @@
+import { destinationImage } from './destination-images';
 import type { Category, EntityId, Hotel, Page, Payment, Reservation, ReservationSummary, Review, Session, TravelPackage, User } from './domain';
 
 // Convierte respuestas del contrato Swagger en los modelos usados por los componentes.
@@ -78,10 +79,15 @@ export function decodeItineraryDay(value: unknown) {
 // Solo crea esas relaciones cuando están presentes sus nombres; el itinerario ausente queda vacío.
 export function decodePackage(value: unknown): TravelPackage {
   const item = object(value);
+  // Sin imagen_url (datos de la PC4), se usa la foto referencial del destino del paquete.
+  const ownImage = imageUrl(item.imagen_url);
+  const fallback = ownImage ? null : destinationImage(item.ubicacion, item.titulo);
   return {
     id: idOf(item, 'id_paquete'), title: string(item.titulo), description: optionalText(item.descripcion),
-    imageUrl: imageUrl(item.imagen_url), imageCredit: optionalText(item.imagen_credito),
-    imageSource: imageUrl(item.imagen_fuente), imageLicenseUrl: imageUrl(item.imagen_licencia_url),
+    imageUrl: ownImage ?? (fallback ? imageUrl(fallback.url) : null),
+    imageCredit: ownImage ? optionalText(item.imagen_credito) : fallback?.credit ?? '',
+    imageSource: ownImage ? imageUrl(item.imagen_fuente) : fallback ? imageUrl(fallback.source) : null,
+    imageLicenseUrl: ownImage ? imageUrl(item.imagen_licencia_url) : fallback ? imageUrl(fallback.licenseUrl) : null,
     category: item.nombre_categoria ? decodeCategory({ id_categoria: item.id_categoria ?? item.nombre_categoria, nombre_categoria: item.nombre_categoria }) : null,
     hotel: item.nombre_hotel ? decodeHotel({ id_hotel: item.id_hotel ?? item.nombre_hotel, nombre: item.nombre_hotel, ubicacion: item.ubicacion, capacidad_disponible: item.capacidad_disponible_hotel }) : null,
     startsAt: date(item.fecha_inicio), endsAt: date(item.fecha_fin),
