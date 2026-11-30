@@ -8,7 +8,7 @@ export const ENDPOINT = {
   LOGIN: 'login', REGISTER: 'register', ME: 'me', RESERVE: 'reserve', ITINERARY: 'itinerary',
   RESERVATIONS: 'reservations', RESERVATION: 'reservation', CANCEL: 'cancel',
   REVIEWS: 'reviews', CREATE_REVIEW: 'createReview', EDIT_REVIEW: 'editReview', DELETE_REVIEW: 'deleteReview',
-  DEMO_PAYMENT: 'demoPayment',
+  DEMO_PAYMENT: 'demoPayment', ROLES: 'roles',
   UPDATE_PROFILE: 'updateProfile', CREATE_CATEGORY: 'createCategory', CREATE_HOTEL: 'createHotel',
   CREATE_PACKAGE: 'createPackage', DELETE_PACKAGE: 'deletePackage', CREATE_ITINERARY: 'createItinerary', ADJUST_CAPACITY: 'adjustCapacity',
 } as const;
@@ -24,7 +24,8 @@ export const apiContract: { verified: boolean; endpoints: Record<Endpoint, strin
     packages: '/paquetes', package: '/paquetes/:id', categories: '/categorias', hotels: '/hoteles',
     // TB2: la API de la PC4 no tiene autenticación. El registro crea el usuario con POST /usuarios;
     // no existen /auth/login ni /auth/me, por eso esas operaciones quedan deshabilitadas (null).
-    login: null, register: '/usuarios', me: null, reserve: '/reservas', reservations: '/reservas',
+    // El validador de la PC3 exige id_rol: el registro consulta GET /roles y asigna el rol de cliente.
+    roles: '/roles', login: null, register: '/usuarios', me: null, reserve: '/reservas', reservations: '/reservas',
     // Los marcadores :id y :packageId se sustituyen con RequestOptions.params.
     // TB2: la API de la PC4 expone el itinerario en /itinerarios y todas las reseñas en /resenas
     // (Reviews.tsx filtra las del paquete por id_paquete).

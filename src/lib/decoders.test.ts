@@ -1,7 +1,7 @@
 // Pruebas del contrato de datos: formatos, precios, imágenes, permisos y pagos de demostración.
 // Usan respuestas locales para comprobar el mapeo de JSON al dominio, sin consultar al backend.
 import { describe, expect, test } from 'bun:test';
-import { decodeDemoPayment, decodeItineraryDay, decodePackage, decodePage, decodeReservation, decodeReservationStatus, decodeReservationSummary, decodeReview, decodeSession, decodeUser } from './decoders';
+import { clientRole, decodeDemoPayment, decodeItineraryDay, decodePackage, decodePage, decodeReservation, decodeReservationStatus, decodeReservationSummary, decodeReview, decodeSession, decodeUser } from './decoders';
 import { canCancel, reservationPayload } from './domain';
 
 // Los fixtures reproducen campos planos del contrato, textos decimales y valores opcionales null.
@@ -120,6 +120,10 @@ describe('Verified Swagger decoders', () => {
     expect(reservationPayload('u1', [{ id_paquete: 'p1', cantidad_pasajeros: 3, precio: 1331.9, extra: 1 } as never]))
       .toEqual({ id_usuario: 'u1', items: [{ id_paquete: 'p1', cantidad_pasajeros: 3, subtotal: 3995.7 }] });
     expect(() => reservationPayload('u1', [{ id_paquete: 'p1', cantidad_pasajeros: 1, precio: Number.NaN }])).toThrow();
+  });
+  test('picks the client role from GET /roles for new users', () => {
+    expect(clientRole([{ _id: 'a1', nombre_rol: 'Administrador' }, { _id: 'c1', nombre_rol: 'Cliente' }])).toEqual({ id: 'c1', name: 'Cliente' });
+    expect(clientRole([{ _id: 'a1', nombre_rol: 'Administrador' }])).toBeNull();
   });
   test('reads PC4 write responses wrapped in { mensaje, entity }', () => {
     const oid = '6ae52349d02bd08d021c6796';

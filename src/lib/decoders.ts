@@ -111,6 +111,13 @@ export function decodePage<T>(value: unknown, decode: (value: unknown) => T, lim
   const result = object(value);
   return { items: array(result.items, decode), limit: result.limit === undefined ? limit : integer(result.limit), offset: result.offset === undefined ? offset : integer(result.offset), total: result.total === undefined ? null : integer(result.total) };
 }
+// Elige el rol de cliente de GET /roles (colección roles de la PC3) para registrar usuarios nuevos.
+// Compara sin tildes ni mayúsculas; si no hay un rol de cliente, devuelve null y el registro no envía id_rol.
+export function clientRole(value: unknown): { id: EntityId; name: string } | null {
+  const roles = array(value, role => { const item = object(role); return { id: idOf(item, 'id_rol'), name: optionalText(item.nombre_rol) }; });
+  const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  return roles.find(role => plain(role.name) === 'cliente') ?? roles.find(role => /cliente|usuario|viajero/.test(plain(role.name))) ?? null;
+}
 // Normaliza el rol del servidor para las comprobaciones de la interfaz; no concede permisos nuevos.
 export function decodeUser(value: unknown): User {
   const item = unwrap(value, 'usuario');

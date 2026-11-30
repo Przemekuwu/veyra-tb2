@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeftIcon, EyeIcon, EyeSlashIcon, CompassIcon, ArrowUpRightIcon } from '@phosphor-icons/react';
 import { photos } from '../lib/photos';
 import { apiRequest, errorMessage, hasCapability } from '../lib/api';
-import { decodeUser } from '../lib/decoders';
+import { clientRole, decodeUser } from '../lib/decoders';
 import { useAuth } from '../lib/auth';
 import { ArrowBadge } from '../components/ui';
 import { safeNextPath } from '../lib/navigation';
@@ -34,8 +34,10 @@ export default function Auth({ registration = false }: { registration?: boolean 
     if (registration && (!nombre || !validPassword(password))) { setError('La contraseña debe tener al menos 8 caracteres y no superar 72 bytes UTF-8.'); return; }
     lock.current = true; setBusy(true); setError(null);
     try {
-      const user = await apiRequest(endpoint, decodeUser, { method: 'POST', body: { nombre, email, password, ...(telefono ? { telefono } : {}) } });
-      setSession({ token: '', user }); navigate(next, { replace: true });
+      // El documento debe cumplir el $jsonSchema de usuarios de la PC3, que incluye el rol (id_rol).
+      const role = await apiRequest('roles', clientRole);
+      const user = await apiRequest(endpoint, decodeUser, { method: 'POST', body: { nombre, email, password, ...(telefono ? { telefono } : {}), ...(role ? { id_rol: role.id } : {}) } });
+      setSession({ token: '', user: { ...user, role: user.role || (role?.name.trim().toLowerCase() ?? '') } }); navigate(next, { replace: true });
     } catch (error) { setError(errorMessage(error)); }
     finally { lock.current = false; setBusy(false); }
   }
