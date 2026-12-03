@@ -3,6 +3,10 @@
 // y GET por id), UPDATE (PUT) y DELETE con la ruta usada, y el mensaje que responde el servidor.
 // Estilos: .crud-* en styles.css.
 import { useRef, useState, type FormEvent } from 'react';
+import {
+  BedIcon, CalendarCheckIcon, CaretDownIcon, CodeIcon, EyeIcon, PencilSimpleIcon,
+  PlusIcon, StarIcon, SuitcaseIcon, TrashIcon, UsersIcon, type Icon,
+} from '@phosphor-icons/react';
 import { apiRequest, errorMessage } from '../lib/api';
 import type { Endpoint } from '../lib/api-contract';
 import { money } from '../lib/domain';
@@ -21,6 +25,7 @@ interface Field {
 }
 interface Entity {
   title: string; singular: string; collection: string; route: string;
+  icon: Icon;
   list: Endpoint; item: Endpoint; create: Endpoint;
   fields: Field[];
   row: (raw: Raw, refs: Refs) => { title: string; detail: string };
@@ -65,6 +70,7 @@ const ESTADOS = ['PENDIENTE', 'CONFIRMADA', 'CANCELADA'];
 const ENTITIES: Record<string, Entity> = {
   paquetes: {
     title: 'Paquetes', singular: 'paquete', collection: 'paquetes_turisticos', route: '/api/paquetes',
+    icon: SuitcaseIcon,
     list: 'packages', item: 'package', create: 'createPackage',
     fields: [
       { name: 'titulo', label: 'Título', type: 'text', required: true },
@@ -91,6 +97,7 @@ const ENTITIES: Record<string, Entity> = {
   },
   hoteles: {
     title: 'Hoteles', singular: 'hotel', collection: 'hoteles', route: '/api/hoteles',
+    icon: BedIcon,
     list: 'hotels', item: 'hotel', create: 'createHotel',
     fields: [
       { name: 'nombre', label: 'Nombre', type: 'text', required: true },
@@ -103,6 +110,7 @@ const ENTITIES: Record<string, Entity> = {
   },
   usuarios: {
     title: 'Usuarios', singular: 'usuario', collection: 'usuarios', route: '/api/usuarios',
+    icon: UsersIcon,
     list: 'users', item: 'user', create: 'register',
     fields: [
       { name: 'nombre', label: 'Nombre', type: 'text', required: true },
@@ -122,6 +130,7 @@ const ENTITIES: Record<string, Entity> = {
   },
   reservas: {
     title: 'Reservas', singular: 'reserva', collection: 'reservas', route: '/api/reservas',
+    icon: CalendarCheckIcon,
     list: 'reservations', item: 'reservation', create: 'reserve',
     fields: [
       { name: 'id_usuario', label: 'Cliente', type: 'select', required: true, options: refs => optionsOf(refs.users, item => `${str(item.nombre)} · ${str(item.email)}`) },
@@ -144,6 +153,7 @@ const ENTITIES: Record<string, Entity> = {
   },
   resenas: {
     title: 'Reseñas', singular: 'reseña', collection: 'resenas', route: '/api/resenas',
+    icon: StarIcon,
     list: 'reviews', item: 'editReview', create: 'createReview',
     fields: [
       { name: 'id_usuario', label: 'Autor', type: 'select', required: true, options: refs => optionsOf(refs.users, item => `${str(item.nombre)} · ${str(item.email)}`) },
@@ -169,11 +179,17 @@ const messageOf = (value: unknown, fallback: string) => (value && typeof value =
 
 export function AdminCrud({ currentUserId }: { currentUserId: string }) {
   const [tab, setTab] = useState<EntityKey>('paquetes');
-  return <section className="crud-section">
-    <p className="crud-intro">Los 5 CRUD de la API REST (los mismos probados con Postman). Cada operación muestra su ruta y el mensaje que devuelve el servidor.</p>
-    <nav className="crud-tabs" aria-label="CRUD">{Object.entries(ENTITIES).map(([key, entity]) => <button key={key} type="button" aria-current={key === tab ? 'page' : undefined} onClick={() => setTab(key)}>{entity.title}</button>)}</nav>
+  return <>
+    <nav className="crud-tabs" aria-label="CRUD">
+      {Object.entries(ENTITIES).map(([key, { title, icon: SectionIcon }]) => (
+        <button key={key} type="button" aria-current={key === tab ? 'true' : undefined} onClick={() => setTab(key)}>
+          <SectionIcon size={19} aria-hidden="true" />
+          {title}
+        </button>
+      ))}
+    </nav>
     <CrudPanel key={tab} entity={ENTITIES[tab]} currentUserId={currentUserId} />
-  </section>;
+  </>;
 }
 
 function CrudPanel({ entity, currentUserId }: { entity: Entity; currentUserId: string }) {
@@ -212,9 +228,12 @@ function CrudPanel({ entity, currentUserId }: { entity: Entity; currentUserId: s
   const edit = (docId: string) => run(async () => {
     const doc = await getOne(docId);
     setInitial(entity.toForm(doc)); setMode(docId); setViewing(null);
-    requestAnimationFrame(() => form.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    requestAnimationFrame(() => form.current?.scrollIntoView({ block: 'start' }));
   });
-  const create = () => { setInitial({}); setMode('new'); setError(null); requestAnimationFrame(() => form.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })); };
+  const create = () => {
+    setInitial({}); setMode('new'); setError(null);
+    requestAnimationFrame(() => form.current?.scrollIntoView({ block: 'start' }));
+  };
   const remove = (docId: string, label: string) => {
     if (docId === currentUserId && entity.list === 'users') return;
     if (!window.confirm(`¿Eliminar ${entity.singular} «${label}»? Esta acción no se puede deshacer.`)) return;
@@ -243,19 +262,30 @@ function CrudPanel({ entity, currentUserId }: { entity: Entity; currentUserId: s
   }
 
   const rows = list.data ?? [];
-  return <div className="crud-panel">
+  const ViewIcon = entity.icon;
+  return <section className="crud-panel" aria-labelledby="crud-title">
     <header className="crud-header">
-      <div><h2>CRUD de {entity.title.toLowerCase()}</h2><p>Colección <code>{entity.collection}</code> en veyra_db · {rows.length} documento(s)</p></div>
-      <button className="button" type="button" disabled={busy} onClick={create}>Nuevo {entity.singular}</button>
+      <div className="crud-heading">
+        <span className="crud-heading-icon"><ViewIcon size={24} aria-hidden="true" /></span>
+        <div>
+          <h2 id="crud-title">{entity.title}</h2>
+          {list.data && <p>{rows.length.toLocaleString('es')} {rows.length === 1 ? 'registro' : 'registros'}</p>}
+        </div>
+      </div>
+      <button className="button crud-create" type="button" disabled={busy} onClick={create}><PlusIcon size={18} aria-hidden="true" /> Nuevo {entity.singular}</button>
     </header>
-    <ul className="crud-routes" aria-label="Rutas de la API">
-      <li><b>INSERT</b> POST {entity.route}</li>
-      <li><b>SELECT</b> GET {entity.route} · GET {entity.route}/:id</li>
-      <li><b>UPDATE</b> PUT {entity.route}/:id</li>
-      <li><b>DELETE</b> DELETE {entity.route}/:id</li>
-    </ul>
-    {log && <p className="crud-log" role="status">{log}</p>}
-    {error && <p className="form-error" role="alert">{error}</p>}
+    <details className="crud-api">
+      <summary><CodeIcon size={18} aria-hidden="true" /> Rutas de la API <CaretDownIcon className="crud-api-caret" size={14} aria-hidden="true" /></summary>
+      <p>Colección <code>{entity.collection}</code> en <code>veyra_db</code></p>
+      <ul className="crud-routes">
+        <li><b>INSERT</b> POST {entity.route}</li>
+        <li><b>SELECT</b> GET {entity.route} · GET {entity.route}/:id</li>
+        <li><b>UPDATE</b> PUT {entity.route}/:id</li>
+        <li><b>DELETE</b> DELETE {entity.route}/:id</li>
+      </ul>
+    </details>
+    {log && <p className="crud-log feedback-success" role="status">{log}</p>}
+    {!mode && error && <p className="form-error" role="alert">{error}</p>}
     {mode && <form ref={form} className="crud-form" onSubmit={submit} key={mode} aria-busy={busy}>
       <h3>{mode === 'new' ? `INSERT · nuevo ${entity.singular}` : `UPDATE · editar ${entity.singular} …${mode.slice(-6)}`}</h3>
       <div className="crud-fields">{entity.fields.map(field => <label key={field.name} className={field.type === 'textarea' ? 'crud-wide' : undefined}>{field.label}
@@ -263,20 +293,39 @@ function CrudPanel({ entity, currentUserId }: { entity: Entity; currentUserId: s
           : field.type === 'textarea' ? <textarea name={field.name} rows={field.name === 'itinerarios' ? 4 : 3} defaultValue={initial[field.name] ?? ''} disabled={busy} />
           : <input name={field.name} type={field.type} defaultValue={initial[field.name] ?? ''} required={field.required || (field.name === 'password' && mode === 'new')} disabled={busy} step={field.type === 'number' ? field.integer ? 1 : 'any' : undefined} min={field.type === 'number' ? 0 : undefined} autoComplete={field.type === 'password' ? 'new-password' : 'off'} />}
         {field.help && <span className="field-help">{field.help}</span>}</label>)}</div>
+      {error && <p className="form-error" role="alert">{error}</p>}
       <div className="button-row"><button className="button" disabled={busy}>{busy ? 'Enviando…' : mode === 'new' ? 'Crear (POST)' : 'Guardar cambios (PUT)'}</button><button className="text-button" type="button" disabled={busy} onClick={() => { setMode(null); setError(null); }}>Cancelar</button></div>
     </form>}
     {list.error && !list.data ? <Notice title={`No pudimos cargar ${entity.title.toLowerCase()}`} error retry={list.reload}>{list.error}</Notice>
       : list.loading && !list.data ? <p role="status">Cargando {entity.title.toLowerCase()}…</p>
-      : rows.length === 0 ? <p className="crud-empty">No hay documentos en esta colección.</p>
-      : <ul className="crud-list" aria-busy={list.loading}>{rows.map(raw => {
+      : rows.length === 0 ? <p className="crud-empty">Aún no hay registros en esta colección.</p>
+      : <ul className="crud-list" aria-label={entity.title} aria-busy={list.loading}>{rows.map(raw => {
         const docId = id(raw);
         const { title, detail } = entity.row(raw, refs);
         const self = entity.list === 'users' && docId === currentUserId;
+        const expanded = viewing?.id === docId;
         return <li key={docId}>
-          <div className="crud-row"><div><strong>{title}</strong><p>{detail}</p><small>_id {docId}</small></div>
-            <div className="crud-actions"><button className="text-button" type="button" disabled={busy} aria-expanded={viewing?.id === docId} onClick={() => view(docId)}>{viewing?.id === docId ? 'Ocultar' : 'Ver'}</button><button className="text-button" type="button" disabled={busy} onClick={() => edit(docId)}>Editar</button>{self ? <span className="crud-self">Tu cuenta</span> : <button className="button button-danger" type="button" disabled={busy} onClick={() => remove(docId, title)}>Eliminar</button>}</div></div>
-          {viewing?.id === docId && <pre className="crud-json">{viewing.json}</pre>}
+          <div className="crud-row">
+            <div className="crud-record">
+              <strong dir="auto">{title}</strong>
+              {self && <span className="crud-self">Tu cuenta</span>}
+              <p dir="auto">{detail}</p>
+              <small>_id {docId}</small>
+            </div>
+            <div className="crud-actions">
+              <button className="text-button" type="button" disabled={busy} aria-expanded={expanded} onClick={() => view(docId)}>
+                <EyeIcon size={16} aria-hidden="true" /> {expanded ? 'Ocultar' : 'Ver'}
+              </button>
+              <button className="text-button" type="button" disabled={busy} onClick={() => edit(docId)}>
+                <PencilSimpleIcon size={16} aria-hidden="true" /> Editar
+              </button>
+              {!self && <button className="text-button crud-delete" type="button" disabled={busy} onClick={() => remove(docId, title)}>
+                <TrashIcon size={16} aria-hidden="true" /> Eliminar
+              </button>}
+            </div>
+          </div>
+          {expanded && <pre className="crud-json" tabIndex={0} role="region" aria-label={`Detalle de ${title}`}>{viewing.json}</pre>}
         </li>;
       })}</ul>}
-  </div>;
+  </section>;
 }
