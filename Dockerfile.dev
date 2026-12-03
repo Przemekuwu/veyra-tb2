@@ -1,0 +1,30 @@
+# Veyra - Frontend Development Container
+# Uso y conexión con el backend local: DOCKER_COMMANDS.md.
+
+FROM oven/bun:1
+
+WORKDIR /app
+
+# Instalar dependencias del sistema para desarrollo
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    vim \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copiar solo package.json primero para cache de dependencias
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
+
+# Copiar todo el código fuente
+COPY . .
+
+# Puerto de Vite dev server
+EXPOSE 5173
+
+# Variables de entorno para desarrollo
+ENV VITE_API_BASE_URL=/api
+ENV HOST=0.0.0.0
+
+# Comando por defecto: dev server con hot reload
+CMD ["bun", "run", "dev", "--host", "0.0.0.0"]
