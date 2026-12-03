@@ -5,9 +5,9 @@ import { Link } from 'react-router-dom';
 import { LockKeyIcon } from '@phosphor-icons/react';
 import { useAuth } from '../lib/auth';
 import { Notice } from '../components/ui';
-import { AdminForms } from '../components/AdminForms';
+import { AdminCrud } from '../components/AdminCrud';
 
 export default function Admin() {
   const { session } = useAuth();
-  return <div className="page-container admin-page"><span className="eyebrow">ÁREA PRIVADA</span><h1>Administración.</h1>{session?.user.role !== 'administrador' ? <Notice title="Acceso restringido"><LockKeyIcon aria-hidden="true" /> Esta sección requiere una cuenta con el rol de administrador otorgado por el servidor. {session ? 'Tu cuenta no tiene acceso.' : <Link to="/ingresar">Inicia sesión con una cuenta autorizada.</Link>}</Notice> : <AdminForms token={session.token} userId={String(session.user.id)} />}</div>;
+  return <div className="page-container admin-page"><span className="eyebrow">ÁREA PRIVADA</span><h1>Administración.</h1>{session?.user.role !== 'administrador' ? <Notice title="Acceso restringido"><LockKeyIcon aria-hidden="true" /> Esta sección requiere una cuenta con el rol de administrador otorgado por el servidor. {session ? 'Tu cuenta no tiene acceso.' : <Link to="/ingresar">Inicia sesión con una cuenta autorizada.</Link>}</Notice> : <AdminCrud currentUserId={String(session.user.id)} />}</div>;
 }

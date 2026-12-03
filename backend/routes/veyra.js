@@ -101,6 +101,8 @@ export default (db) => {
   // TB2: reacciones de los usuarios a las reseñas (una por usuario y reseña).
   const reacciones = db.collection("reacciones");
   const TIPOS_REACCION = ["me_gusta", "me_encanta", "me_divierte", "me_asombra"];
+  // TB2: respuestas (comentarios) a las reseñas; no llevan calificación.
+  const respuestas = db.collection("respuestas");
 
   // Rutas comunes de UPDATE y DELETE por id para cada colección
   const actualizar = (col, convertir, nombre, opciones = {}) => async (req, res) => {
@@ -262,13 +264,30 @@ export default (db) => {
     { $lookup: { from: "usuarios", localField: "id_usuario", foreignField: "_id", as: "u" } },
     { $lookup: { from: "paquetes_turisticos", localField: "id_paquete", foreignField: "_id", as: "p" } },
     { $lookup: { from: "reacciones", localField: "_id", foreignField: "id_resena", as: "r" } },
+    { $lookup: { from: "respuestas", localField: "_id", foreignField: "id_resena", as: "rs" } },
+    { $lookup: { from: "usuarios", localField: "rs.id_usuario", foreignField: "_id", as: "ru" } },
     {
       $addFields: {
         nombre_usuario: { $first: "$u.nombre" }, titulo_paquete: { $first: "$p.titulo" },
         reacciones: { $map: { input: "$r", as: "x", in: { tipo: "$$x.tipo", id_usuario: "$$x.id_usuario" } } },
+        // Cada respuesta con el nombre de su autor, de la más antigua a la más reciente.
+        respuestas: {
+          $sortArray: {
+            input: {
+              $map: {
+                input: "$rs", as: "x",
+                in: {
+                  _id: "$$x._id", id_usuario: "$$x.id_usuario", texto: "$$x.texto", fecha: "$$x.fecha",
+                  nombre_usuario: { $first: { $map: { input: { $filter: { input: "$ru", as: "y", cond: { $eq: ["$$y._id", "$$x.id_usuario"] } } }, as: "z", in: "$$z.nombre" } } },
+                },
+              },
+            },
+            sortBy: { fecha: 1 },
+          },
+        },
       },
     },
-    { $project: { u: 0, p: 0, r: 0 } },
+    { $project: { u: 0, p: 0, r: 0, rs: 0, ru: 0 } },
     { $sort: { _id: -1 } },
   ];
   router.get("/resenas", async (req, res) => res.json(await resenas.aggregate(resenasDetalle({})).toArray()));
@@ -282,9 +301,38 @@ export default (db) => {
   // Al eliminar una reseña también se eliminan sus reacciones.
   router.delete("/resenas/:id", async (req, res) => {
     const id = oid(req.params.id);
-    if (id) await reacciones.deleteMany({ id_resena: id });
+    if (id) await Promise.all([reacciones.deleteMany({ id_resena: id }), respuestas.deleteMany({ id_resena: id })]);
     return eliminar(resenas, "Reseña")(req, res);
   });
+  // TB2: responder a una reseña. Texto obligatorio de hasta 1000 caracteres.
+  const textoRespuesta = (valor) => (typeof valor === "string" ? valor.trim() : "");
+  router.post("/resenas/:id/respuestas", async (req, res) => {
+    const id = oid(req.params.id);
+    const usuario = oid(req.body?.id_usuario);
+    const texto = textoRespuesta(req.body?.texto);
+    if (!id || !usuario) return res.status(400).json({ error: "id inválido" });
+    if (!texto || texto.length > 1000) return res.status(400).json({ error: "Escribe una respuesta de 1 a 1000 caracteres." });
+    try {
+      if (!(await resenas.findOne({ _id: id }, { projection: { _id: 1 } }))) return res.status(404).json({ error: "Reseña no encontrada" });
+      const autor = await usuarios.findOne({ _id: usuario }, { projection: { nombre: 1 } });
+      if (!autor) return res.status(404).json({ error: "Usuario no encontrado" });
+      const doc = { id_resena: id, id_usuario: usuario, texto, fecha: new Date() };
+      const r = await respuestas.insertOne(doc);
+      res.status(201).json({ mensaje: "Respuesta publicada con éxito", respuesta: { _id: r.insertedId, ...doc, nombre_usuario: autor.nombre } });
+    } catch (error) {
+      res.status(500).json({ error: "No se pudo publicar la respuesta." });
+    }
+  });
+  router.put("/respuestas/:id", async (req, res) => {
+    const id = oid(req.params.id);
+    const texto = textoRespuesta(req.body?.texto);
+    if (!id) return res.status(400).json({ error: "id inválido" });
+    if (!texto || texto.length > 1000) return res.status(400).json({ error: "Escribe una respuesta de 1 a 1000 caracteres." });
+    const doc = await respuestas.findOneAndUpdate({ _id: id }, { $set: { texto } }, { returnDocument: "after" });
+    doc ? res.json({ mensaje: "Respuesta actualizada con éxito", respuesta: doc }) : res.status(404).json({ error: "No encontrado" });
+  });
+  router.delete("/respuestas/:id", eliminar(respuestas, "Respuesta"));
+
   // TB2: reaccionar a una reseña. La misma reacción otra vez la quita; otra distinta la reemplaza.
   // Responde la lista actualizada de reacciones de esa reseña.
   router.post("/resenas/:id/reacciones", async (req, res) => {

@@ -835,11 +835,53 @@ dd { margin: 0; text-align: right; }
   .button, .arrow-badge, .status-pill, .notice, input, select, textarea { border: 1px solid ButtonText; }
 }
 
-/* TB2: reacciones a las reseñas */
+/* TB2: reacciones a las reseñas (sobre la tarjeta clara .review-list article) */
 .review-reactions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
-.review-reactions .reaction { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; border: 1px solid #ffffff22; background: #ffffff0d; color: inherit; font-size: .9rem; cursor: pointer; transition: background .15s, border-color .15s; }
-.review-reactions .reaction small { font-size: .72rem; color: #c0cdda; }
-.review-reactions .reaction:hover:not(:disabled) { background: #ffffff1f; }
-.review-reactions .reaction.active { border-color: #b3dffc; background: #b3dffc26; }
-.review-reactions .reaction:disabled { cursor: default; opacity: .75; }
-.review-reactions .reaction:focus-visible { outline: 2px solid #b3dffc; outline-offset: 2px; }
+.review-reactions .reaction { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: #14232d08; color: var(--ink); font-size: .9rem; cursor: pointer; transition: background .15s, border-color .15s; }
+.review-reactions .reaction small { font-size: .72rem; font-weight: 650; color: var(--muted); }
+.review-reactions .reaction:hover:not(:disabled) { background: #14232d14; }
+.review-reactions .reaction.active { border-color: var(--blue); background: #2a3bb31a; }
+.review-reactions .reaction:disabled { cursor: default; opacity: .7; }
+.review-reactions .reaction:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* TB2: respuestas a las reseñas */
+.review-replies { margin-top: 12px; }
+.review-replies ul { list-style: none; margin: 8px 0 0; padding: 0 0 0 18px; border-left: 2px solid var(--line); display: grid; gap: 14px; }
+.review-replies li { display: flex; gap: 12px; align-items: flex-start; }
+.review-replies li > div { flex: 1; min-width: 0; }
+.review-replies li p { font-size: .82rem; margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-line; }
+.review-replies .reply-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: .75rem; }
+.review-replies .reply-meta time { color: var(--muted); }
+.reply-badge { font-size: .62rem; font-weight: 650; padding: 2px 8px; border-radius: 999px; background: #2a3bb31a; color: var(--blue); }
+.reply-toggle { font-size: .72rem; color: var(--blue); }
+.reply-form { margin-top: 12px; display: grid; gap: 10px; }
+.reply-form .button { padding: 10px 18px; }
+
+/* TB2: panel de administración con los 5 CRUD */
+.crud-intro { max-width: 75ch; color: #c0cdda; font-size: .85rem; }
+.crud-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 22px 0; padding: 5px; border: 1px solid #ffffff26; border-radius: 100px; width: fit-content; }
+.crud-tabs button { padding: 8px 20px; border-radius: 100px; background: none; color: inherit; font-size: .78rem; font-weight: 650; }
+.crud-tabs button[aria-current='page'] { background: var(--surface); color: var(--ink); }
+.crud-panel { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; padding: 28px; }
+.crud-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
+.crud-header h2 { font-size: 1.6rem; }
+.crud-header p { margin-top: 6px; font-size: .78rem; color: var(--muted); }
+.crud-routes { list-style: none; padding: 0; margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.crud-routes li { font-family: ui-monospace, monospace; font-size: .7rem; padding: 6px 10px; border-radius: 8px; background: #14232d0d; border: 1px solid var(--line); }
+.crud-routes b { color: var(--blue); margin-right: 4px; }
+.crud-log { margin-top: 16px; font-family: ui-monospace, monospace; font-size: .75rem; padding: 10px 12px; border-radius: 8px; background: #e7f6ec; color: #1d6b39; overflow-wrap: anywhere; }
+.crud-form { margin-top: 20px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: #14232d06; }
+.crud-form h3 { font-size: 1rem; margin-bottom: 14px; }
+.crud-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.crud-fields .crud-wide { grid-column: 1 / -1; }
+.crud-list { list-style: none; padding: 0; margin: 20px 0 0; }
+.crud-list > li { padding-block: 16px; border-bottom: 1px solid var(--line); }
+.crud-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
+.crud-row > div:first-child { flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; }
+.crud-row p { margin-top: 5px; font-size: .78rem; color: var(--muted); }
+.crud-row small { display: block; margin-top: 4px; font-family: ui-monospace, monospace; font-size: .65rem; color: var(--muted); }
+.crud-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.crud-actions .button { padding: 10px 18px; }
+.crud-self { font-size: .72rem; color: var(--muted); }
+.crud-json { margin-top: 12px; max-height: 320px; overflow: auto; padding: 14px; border-radius: 10px; background: #0f1c2b; color: #d6e4f0; font-size: .72rem; }
+.crud-empty { margin-top: 20px; color: var(--muted); }

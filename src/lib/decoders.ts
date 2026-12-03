@@ -1,5 +1,5 @@
 import { destinationImage } from './destination-images';
-import { REACTION_TYPES, type Category, type EntityId, type Hotel, type Page, type Payment, type Reaction, type Reservation, type ReservationSummary, type Review, type Session, type TravelPackage, type User } from './domain';
+import { REACTION_TYPES, type Category, type EntityId, type Hotel, type Page, type Payment, type Reaction, type ReviewReply, type Reservation, type ReservationSummary, type Review, type Session, type TravelPackage, type User } from './domain';
 
 // Convierte respuestas del contrato Swagger en los modelos usados por los componentes.
 // Cambia el mapeo de campos aquí si cambia la API; no omitas las validaciones de datos externos.
@@ -186,7 +186,12 @@ export function decodeReview(value: unknown): Review {
   const item = unwrap(value, 'resena');
   const rating = integer(item.calificacion);
   if (rating < 1 || rating > 5) throw new Error('El servidor devolvió una valoración inválida.');
-  return { id: idOf(item, 'id_resena'), authorId: item.id_usuario === undefined ? null : entityId(item.id_usuario), authorName: optionalText(item.nombre_usuario) || null, rating, text: optionalText(item.comentario), reactions: decodeReactions(item.reacciones) };
+  return { id: idOf(item, 'id_resena'), authorId: item.id_usuario === undefined ? null : entityId(item.id_usuario), authorName: optionalText(item.nombre_usuario) || null, rating, text: optionalText(item.comentario), reactions: decodeReactions(item.reacciones), replies: Array.isArray(item.respuestas) ? item.respuestas.flatMap(reply => { try { return [decodeReply(reply)]; } catch { return []; } }) : [] };
+}
+// Lee una respuesta de reseña (también la respuesta { mensaje, respuesta } de POST y PUT).
+export function decodeReply(value: unknown): ReviewReply {
+  const item = unwrap(value, 'respuesta');
+  return { id: idOf(item, 'id_respuesta'), authorId: entityId(item.id_usuario), authorName: optionalText(item.nombre_usuario) || null, text: string(item.texto), date: typeof item.fecha === 'string' ? item.fecha : '' };
 }
 // Lee las reacciones de una reseña; ignora entradas con tipo desconocido o sin usuario.
 export function decodeReactions(value: unknown): Reaction[] {

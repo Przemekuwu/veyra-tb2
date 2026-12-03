@@ -108,11 +108,15 @@ describe('Verified Swagger decoders', () => {
   });
   test('uses flat public review author names and nullable comments', () => {
     expect(decodeReview({ id_resena: 1, id_usuario: 10, nombre_usuario: 'Test user', calificacion: 5, comentario: null }))
-      .toEqual({ id: 1, authorId: 10, authorName: 'Test user', rating: 5, text: '', reactions: [] });
+      .toEqual({ id: 1, authorId: 10, authorName: 'Test user', rating: 5, text: '', reactions: [], replies: [] });
   });
   test('reads review reactions and ignores unknown types', () => {
     const review = decodeReview({ _id: 'r1', id_usuario: 'u1', calificacion: 4, reacciones: [{ tipo: 'me_gusta', id_usuario: 'u2' }, { tipo: 'otro', id_usuario: 'u3' }] });
     expect(review.reactions).toEqual([{ type: 'me_gusta', userId: 'u2' }]);
+  });
+  test('reads review replies and skips invalid ones', () => {
+    const review = decodeReview({ _id: 'r1', calificacion: 5, respuestas: [{ _id: 'a1', id_usuario: 'u2', nombre_usuario: 'Pietro', texto: 'Gracias', fecha: '2026-12-03T10:00:00Z' }, { _id: 'a2', id_usuario: 'u3', texto: '' }] });
+    expect(review.replies).toEqual([{ id: 'a1', authorId: 'u2', authorName: 'Pietro', text: 'Gracias', date: '2026-12-03T10:00:00Z' }]);
   });
   test('rejects invalid ratings, passenger counts and money', () => {
     expect(() => decodeReview({ id_resena: 1, calificacion: 6 })).toThrow();

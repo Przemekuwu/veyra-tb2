@@ -8,7 +8,7 @@ export const ENDPOINT = {
   LOGIN: 'login', REGISTER: 'register', ME: 'me', RESERVE: 'reserve', ITINERARY: 'itinerary',
   RESERVATIONS: 'reservations', RESERVATION: 'reservation', CANCEL: 'cancel',
   REVIEWS: 'reviews', CREATE_REVIEW: 'createReview', EDIT_REVIEW: 'editReview', DELETE_REVIEW: 'deleteReview',
-  DEMO_PAYMENT: 'demoPayment', ROLES: 'roles', USERS: 'users', USER: 'user', HOTEL: 'hotel', REACT: 'react',
+  DEMO_PAYMENT: 'demoPayment', ROLES: 'roles', USERS: 'users', USER: 'user', HOTEL: 'hotel', REACT: 'react', REPLY: 'reply', REPLY_ITEM: 'replyItem',
   UPDATE_PROFILE: 'updateProfile', CREATE_CATEGORY: 'createCategory', CREATE_HOTEL: 'createHotel',
   CREATE_PACKAGE: 'createPackage', DELETE_PACKAGE: 'deletePackage', CREATE_ITINERARY: 'createItinerary', ADJUST_CAPACITY: 'adjustCapacity',
 } as const;
@@ -42,5 +42,7 @@ export const apiContract: { verified: boolean; endpoints: Record<Endpoint, strin
     users: '/usuarios', user: '/usuarios/:id', hotel: '/hoteles/:id',
     // TB2: reacciones a reseñas (ruta añadida al backend).
     react: '/resenas/:id/reacciones',
+    // TB2: respuestas a reseñas: POST para responder; PUT y DELETE por id de respuesta.
+    reply: '/resenas/:id/respuestas', replyItem: '/respuestas/:id',
   },
 };
