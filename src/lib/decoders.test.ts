@@ -1,7 +1,7 @@
 // Pruebas del contrato de datos: formatos, precios, imágenes, permisos y pagos de demostración.
 // Usan respuestas locales para comprobar el mapeo de JSON al dominio, sin consultar al backend.
 import { describe, expect, test } from 'bun:test';
-import { clientRole, decodeDemoPayment, decodeItineraryDay, decodePackage, decodePage, decodeReservation, decodeReservationStatus, decodeReservationSummary, decodeReview, decodeSession, decodeUser } from './decoders';
+import { clientRole, decodeRoles, userRoleId, decodeDemoPayment, decodeItineraryDay, decodePackage, decodePage, decodeReservation, decodeReservationStatus, decodeReservationSummary, decodeReview, decodeSession, decodeUser } from './decoders';
 import { canCancel, reservationPayload } from './domain';
 
 // Los fixtures reproducen campos planos del contrato, textos decimales y valores opcionales null.
@@ -120,6 +120,13 @@ describe('Verified Swagger decoders', () => {
     expect(reservationPayload('u1', [{ id_paquete: 'p1', cantidad_pasajeros: 3, precio: 1331.9, extra: 1 } as never]))
       .toEqual({ id_usuario: 'u1', items: [{ id_paquete: 'p1', cantidad_pasajeros: 3, subtotal: 3995.7 }] });
     expect(() => reservationPayload('u1', [{ id_paquete: 'p1', cantidad_pasajeros: 1, precio: Number.NaN }])).toThrow();
+  });
+  test('reads PC4 embedded payments without ids and the login role id', () => {
+    const reservation = decodeReservation({ _id: 'r1', id_usuario: 'u1', estado_reserva: 'CONFIRMADA', total_pagar: { $numberDecimal: '10.50' }, detalles: [{ id_paquete: 'p1', cantidad_pasajeros: 1, subtotal: { $numberDecimal: '10.50' } }], pagos: [{ monto: { $numberDecimal: '10.50' }, metodo_pago: 'demo', estado_pago: 'aprobado_demo' }] });
+    expect(reservation.status).toBe('confirmada');
+    expect(reservation.payments).toEqual([{ id: 1, reservationId: '', amount: 10.5, method: 'demo', status: 'aprobado_demo' }]);
+    expect(decodeRoles([{ _id: 'a1', nombre_rol: 'Administrador' }])).toEqual([{ id: 'a1', name: 'Administrador' }]);
+    expect(userRoleId({ mensaje: 'ok', usuario: { _id: 'u1', id_rol: 'a1' } })).toBe('a1');
   });
   test('picks the client role from GET /roles for new users', () => {
     expect(clientRole([{ _id: 'a1', nombre_rol: 'Administrador' }, { _id: 'c1', nombre_rol: 'Cliente' }])).toEqual({ id: 'c1', name: 'Cliente' });

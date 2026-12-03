@@ -30,7 +30,7 @@ export function PaymentModal({ amount, onClose, onComplete }: { amount: number; 
       <div><span className="eyebrow">VISTA PREVIA · SIN COBRO</span><h2 id={titleId}>Datos de pago</h2></div>
       <button className="payment-modal-close" type="button" aria-label="Cerrar datos de pago" onClick={close}>×</button>
     </div>
-    <p id={descriptionId} className="payment-modal-description">Usa datos ficticios. Esta demostración no realiza cobros ni guarda o envía los campos.</p>
+    <p id={descriptionId} className="payment-modal-description">Usa datos ficticios. Los campos no se envían: al confirmar solo se registra un pago de demostración en tu reserva, sin cobro real.</p>
     <div className="payment-modal-summary"><span>Importe de la reserva</span><strong>{money(amount)}</strong></div>
     {/* method="dialog" impide el envío HTTP incluso si cambia el manejo del formulario. */}
     <form method="dialog" autoComplete="off" onSubmit={event => {

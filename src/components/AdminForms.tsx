@@ -3,11 +3,12 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { adminForms, adminPayload, FORM_KIND, INPUT, type FormKind } from '../lib/forms';
 import { apiRequest, errorMessage, hasCapability } from '../lib/api';
-import { array, decodeCategory, decodeHotel, decodePackage, decodePage } from '../lib/decoders';
+import { array, decodeCategory, decodeHotel, decodePackage, decodePage, object } from '../lib/decoders';
 import { useResource } from '../lib/use-resource';
 import type { Category, EntityId, Hotel } from '../lib/domain';
 import { Notice } from './ui';
 import { AdminPackageList } from './AdminPackageList';
+import { AdminRecords } from './AdminRecords';
 
 const decodeCategories = (value: unknown) => array(value, decodeCategory);
 const decodeHotels = (value: unknown) => array(value, decodeHotel);
@@ -15,9 +16,11 @@ const decodePackages = (value: unknown) => decodePage(value, decodePackage);
 const passthrough = (value: unknown) => value;
 
 // Pestañas para categorías, hoteles, paquetes, itinerarios y ajustes de cupos.
-export function AdminForms({ token }: { token: string }) {
-  const [kind, setKind] = useState<FormKind>(FORM_KIND.CATEGORY);
-  return <><nav className="admin-tabs" aria-label="Gestión administrativa">{Object.values(FORM_KIND).map(value => <button key={value} aria-current={value === kind ? 'page' : undefined} onClick={() => setKind(value)}>{adminForms[value].title}</button>)}</nav><AdminEditor key={kind} kind={kind} token={token} /></>;
+// TB2: solo se muestran las pestañas con ruta en la PC4 (no hay POST /categorias).
+const KINDS = Object.values(FORM_KIND).filter(value => hasCapability(adminForms[value].endpoint));
+export function AdminForms({ token, userId }: { token: string; userId: string }) {
+  const [kind, setKind] = useState<FormKind>(KINDS[0] ?? FORM_KIND.HOTEL);
+  return <><nav className="admin-tabs" aria-label="Gestión administrativa">{KINDS.map(value => <button key={value} aria-current={value === kind ? 'page' : undefined} onClick={() => setKind(value)}>{adminForms[value].title}</button>)}</nav><AdminEditor key={kind} kind={kind} token={token} /><AdminRecords currentUserId={userId} /></>;
 }
 // Editor de la pestaña seleccionada; carga referencias reales y envía solo los campos permitidos.
 function AdminEditor({ kind, token }: { kind: FormKind; token: string }) {
@@ -45,7 +48,23 @@ function AdminEditor({ kind, token }: { kind: FormKind; token: string }) {
       const body = adminPayload(kind, data, ids);
       if (contextRequired && !packages.data?.items.some(item => String(item.id) === packageId)) throw new Error('Selecciona un paquete existente.');
       lock.current = true; setBusy(true); setError(null); setSuccess(false);
-      await apiRequest(definition.endpoint, passthrough, { method: contextRequired && kind === FORM_KIND.CAPACITY ? 'PATCH' : 'POST', token, body, params: contextRequired ? { packageId } : undefined });
+      if (kind === FORM_KIND.ITINERARY) {
+        // PC4: el itinerario va embebido en el paquete; se lee la lista actual, se añade o reemplaza el día y se guarda con PUT.
+        const current = await apiRequest('itinerary', value => array(value, day => { const item = object(day); return { dia_numero: Number(item.dia_numero), titulo_actividad: String(item.titulo_actividad ?? ''), descripcion_actividad: typeof item.descripcion_actividad === 'string' ? item.descripcion_actividad : null }; }), { params: { id: packageId } });
+        const entry = { dia_numero: Number(body.dia_numero), titulo_actividad: String(body.titulo_actividad), descripcion_actividad: body.descripcion_actividad === undefined ? null : String(body.descripcion_actividad) };
+        if (entry.dia_numero < 1) throw new Error('El número de día debe ser 1 o mayor.');
+        const itinerarios = [...current.filter(day => day.dia_numero !== entry.dia_numero), entry].sort((a, b) => a.dia_numero - b.dia_numero);
+        await apiRequest(definition.endpoint, passthrough, { method: 'PUT', token, body: { itinerarios }, params: { packageId } });
+      } else if (kind === FORM_KIND.CAPACITY) {
+        // PC4: no hay ruta de ajuste; se lee stock_cupos y se guarda el nuevo total con PUT.
+        const pkg = await apiRequest('package', decodePackage, { params: { id: packageId } });
+        const stock_cupos = pkg.availableSpots + Number(body.ajuste);
+        if (stock_cupos < 0) throw new Error(`El paquete tiene ${pkg.availableSpots} cupos; el ajuste no puede dejarlo en negativo.`);
+        await apiRequest(definition.endpoint, passthrough, { method: 'PUT', token, body: { stock_cupos }, params: { packageId } });
+      } else {
+        // El validador de la PC3 exige itinerarios en cada paquete: uno nuevo empieza con la lista vacía.
+        await apiRequest(definition.endpoint, passthrough, { method: 'POST', token, body: kind === FORM_KIND.PACKAGE ? { ...body, itinerarios: [] } : body });
+      }
       setSuccess(true);
       categories.reload(); hotels.reload(); packages.reload();
     } catch (error) { setError(errorMessage(error)); }

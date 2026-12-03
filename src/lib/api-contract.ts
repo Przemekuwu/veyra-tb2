@@ -8,7 +8,7 @@ export const ENDPOINT = {
   LOGIN: 'login', REGISTER: 'register', ME: 'me', RESERVE: 'reserve', ITINERARY: 'itinerary',
   RESERVATIONS: 'reservations', RESERVATION: 'reservation', CANCEL: 'cancel',
   REVIEWS: 'reviews', CREATE_REVIEW: 'createReview', EDIT_REVIEW: 'editReview', DELETE_REVIEW: 'deleteReview',
-  DEMO_PAYMENT: 'demoPayment', ROLES: 'roles',
+  DEMO_PAYMENT: 'demoPayment', ROLES: 'roles', USERS: 'users', USER: 'user', HOTEL: 'hotel',
   UPDATE_PROFILE: 'updateProfile', CREATE_CATEGORY: 'createCategory', CREATE_HOTEL: 'createHotel',
   CREATE_PACKAGE: 'createPackage', DELETE_PACKAGE: 'deletePackage', CREATE_ITINERARY: 'createItinerary', ADJUST_CAPACITY: 'adjustCapacity',
 } as const;
@@ -33,7 +33,12 @@ export const apiContract: { verified: boolean; endpoints: Record<Endpoint, strin
     reservation: '/reservas/:id', cancel: '/reservas/:id', itinerary: '/paquetes/:id/itinerarios',
     reviews: '/resenas', createReview: '/resenas', editReview: '/resenas/:id', deleteReview: '/resenas/:id',
     // Compartir una ruta no implica compartir la operación: cada llamada indica su método HTTP.
-    demoPayment: null, updateProfile: '/usuarios/:id', createCategory: '/categorias', createHotel: '/hoteles', createPackage: '/paquetes',
-    deletePackage: '/paquetes/:id', createItinerary: '/paquetes/:packageId/itinerario', adjustCapacity: '/paquetes/:packageId/cupos',
+    // TB2: el pago de demostración es PUT /reservas/:id con un pago embebido y estado CONFIRMADA.
+    // La PC4 no tiene POST /categorias (solo GET), por eso createCategory queda deshabilitado.
+    // Itinerarios y cupos son PUT /paquetes/:id (itinerarios embebidos y stock_cupos).
+    demoPayment: '/reservas/:id', updateProfile: '/usuarios/:id', createCategory: null, createHotel: '/hoteles', createPackage: '/paquetes',
+    deletePackage: '/paquetes/:id', createItinerary: '/paquetes/:packageId', adjustCapacity: '/paquetes/:packageId',
+    // Administración de registros: usuarios y hoteles por id (GET, PUT, DELETE).
+    users: '/usuarios', user: '/usuarios/:id', hotel: '/hoteles/:id',
   },
 };

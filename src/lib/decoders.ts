@@ -119,6 +119,15 @@ export function clientRole(value: unknown): { id: EntityId; name: string } | nul
   return roles.find(role => plain(role.name) === 'cliente') ?? roles.find(role => /cliente|usuario|viajero/.test(plain(role.name))) ?? null;
 }
 // Normaliza el rol del servidor para las comprobaciones de la interfaz; no concede permisos nuevos.
+// Lista de GET /roles como { id, name }.
+export function decodeRoles(value: unknown): { id: EntityId; name: string }[] {
+  return array(value, role => { const item = object(role); return { id: idOf(item, 'id_rol'), name: optionalText(item.nombre_rol) }; });
+}
+// id_rol del usuario devuelto por POST /auth/login o PUT /usuarios/:id (el nombre del rol se busca en GET /roles).
+export function userRoleId(value: unknown): string {
+  const item = unwrap(value, 'usuario');
+  return typeof item.id_rol === 'string' ? item.id_rol : '';
+}
 export function decodeUser(value: unknown): User {
   const item = unwrap(value, 'usuario');
    return { id: idOf(item, 'id_usuario'), name: string(item.nombre), email: string(item.email), phone: typeof item.telefono === 'string' ? item.telefono : null, role: optionalText(item.nombre_rol).trim().toLowerCase() };
@@ -142,9 +151,10 @@ export function decodeReservationStatus(value: unknown) {
   return { id: idOf(item, 'id_reserva'), status: status(item.estado_reserva) };
 }
 // Lee un pago registrado por el backend; no calcula importes ni transforma su estado.
-export function decodePayment(value: unknown): Payment {
+// En la PC4 los pagos van embebidos en la reserva y no tienen id propio: se numeran por posición.
+export function decodePayment(value: unknown, index = 0): Payment {
   const item = object(value);
-  return { id: entityId(item.id_pago), reservationId: entityId(item.id_reserva), amount: number(item.monto), method: string(item.metodo_pago), status: string(item.estado_pago) };
+  return { id: entityId(item.id_pago ?? item._id ?? index + 1), reservationId: item.id_reserva === undefined ? '' : entityId(item.id_reserva), amount: number(item.monto), method: string(item.metodo_pago), status: string(item.estado_pago) };
 }
 // Exige las tres señales de simulación para no presentar un pago real o ambiguo como demostración.
 export function decodeDemoPayment(value: unknown): Payment {
@@ -168,7 +178,7 @@ export function decodeReservation(value: unknown): Reservation {
     ...decodeReservationSummary(item), items,
     // Los pagos desconocidos nunca deben interpretarse como ausencia de pagos.
     hasPayment: Array.isArray(item.pagos) ? item.pagos.length > 0 : null,
-    payments: array(item.pagos ?? [], decodePayment),
+    payments: Array.isArray(item.pagos) ? item.pagos.map((payment, index) => decodePayment(payment, index)) : [],
   };
 }
 // Limita la valoración a 1–5 y conserva autores desconocidos como null, sin crear identidades.

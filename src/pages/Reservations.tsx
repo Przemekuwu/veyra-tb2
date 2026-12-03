@@ -136,11 +136,11 @@ function ReservationPayment({ reservation, disabled, paidPreview, onOpen }: { re
       : reservation.hasPayment ? <div className="payment-state-note"><CheckCircleIcon size={23} aria-hidden="true" /><div><h3>{demoPaid ? 'Pago demo registrado' : 'Hay pagos registrados'}</h3><p>{demoPaid ? 'Esta operación fue una simulación. No se movió dinero.' : 'Consulta los métodos y estados informados en el historial de esta reserva.'}</p></div></div>
       : reservation.status === 'cancelada' ? <div className="payment-state-note"><XCircleIcon size={23} aria-hidden="true" /><div><h3>Reserva cancelada</h3><p>No puedes registrar pagos para esta reserva.</p></div></div>
       : canCancel(reservation) ? <section className="demo-checkout">
-        <div className="demo-checkout-heading"><ReceiptIcon size={23} aria-hidden="true" /><h3>Datos de pago</h3><span>Solo vista previa</span></div>
+        <div className="demo-checkout-heading"><ReceiptIcon size={23} aria-hidden="true" /><h3>Datos de pago</h3><span>Demo sin cobro</span></div>
         <p>Explora el formulario con datos ficticios. No se guardan ni se envían los campos.</p>
         <button className="button full-width" disabled={disabled} onClick={onOpen}>Ingresar datos de pago</button>
       </section> : <p className="form-note">La vista previa de pago no está disponible para esta reserva.</p>}
-    <p className="payment-disclaimer">Crear una reserva no realiza ningún cobro. Los pagos reales con tarjeta o transferencia no están habilitados.</p>
+    <p className="payment-disclaimer">Crear una reserva no realiza ningún cobro. El pago demo se registra en la reserva sin mover dinero; los datos de la tarjeta no se envían.</p>
   </aside>;
 }
 
@@ -168,6 +168,20 @@ function ReservationRecord({ userId, id }: { userId: EntityId; id: string }) {
       setSuccess(true); setConfirming(false); resource.reload();
     } catch (error) { setError(errorMessage(error)); resource.reload(); }
     finally { lock.current = false; setBusy(false); }
+  }
+
+  // TB2: registra el pago de demostración en la reserva (PUT /reservas/:id). Los datos de la tarjeta
+  // del modal nunca se envían: solo el importe, el método demo y el nuevo estado CONFIRMADA.
+  async function pay() {
+    setPaymentOpen(false);
+    if (lock.current || !resource.data || !canCancel(resource.data)) return;
+    lock.current = true; setBusy(true); setError(null);
+    try {
+      const result = await apiRequest('demoPayment', decodeReservationStatus, { method: 'PUT', params: { id }, body: { estado_reserva: 'CONFIRMADA', pagos: [{ monto: resource.data.total, metodo_pago: 'demo', estado_pago: 'aprobado_demo' }] } });
+      if (result.status !== 'confirmada') throw new Error('El servidor no confirmó el pago. Revisa el estado actualizado de tu reserva.');
+      setPaidLocally(true);
+    } catch (error) { setError(errorMessage(error)); }
+    finally { lock.current = false; setBusy(false); resource.reload(); }
   }
 
   if (resource.loading && !resource.data) return <ReservationSkeleton count={1} />;
@@ -215,6 +229,6 @@ function ReservationRecord({ userId, id }: { userId: EntityId; id: string }) {
       <ReservationPayment reservation={reservation} disabled={disabled} paidPreview={paidPreview} onOpen={() => { setPaymentOpen(true); setConfirming(false); }} />
     </div>
     {/* Ninguna devolución del modal contiene valores de los campos ni dispara una petición. */}
-    {paymentOpen && <PaymentModal amount={reservation.total} onClose={() => setPaymentOpen(false)} onComplete={() => { setPaymentOpen(false); setPaidLocally(true); }} />}
+    {paymentOpen && <PaymentModal amount={reservation.total} onClose={() => setPaymentOpen(false)} onComplete={() => { void pay(); }} />}
   </>;
 }

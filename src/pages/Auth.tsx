@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeftIcon, EyeIcon, EyeSlashIcon, CompassIcon, ArrowUpRightIcon } from '@phosphor-icons/react';
 import { photos } from '../lib/photos';
 import { apiRequest, errorMessage, hasCapability } from '../lib/api';
-import { clientRole, decodeUser } from '../lib/decoders';
+import { clientRole, decodeRoles, decodeUser, userRoleId } from '../lib/decoders';
 import { useAuth } from '../lib/auth';
 import { ArrowBadge } from '../components/ui';
 import { safeNextPath } from '../lib/navigation';
@@ -35,8 +35,12 @@ export default function Auth({ registration = false }: { registration?: boolean 
     lock.current = true; setBusy(true); setError(null);
     try {
       if (!registration) {
-        const user = await apiRequest(endpoint, decodeUser, { method: 'POST', body: { email, password } });
-        setSession({ token: '', user }); navigate(next, { replace: true });
+        const raw = await apiRequest(endpoint, value => value, { method: 'POST', body: { email, password } });
+        const user = decodeUser(raw);
+        // El rol llega como id_rol; su nombre (Administrador o Cliente) decide si se muestra la administración.
+        const roles = await apiRequest('roles', decodeRoles).catch(() => []);
+        const role = roles.find(item => String(item.id) === userRoleId(raw));
+        setSession({ token: '', user: { ...user, role: user.role || (role?.name.trim().toLowerCase() ?? '') } }); navigate(next, { replace: true });
         return;
       }
       // El documento debe cumplir el $jsonSchema de usuarios de la PC3, que incluye el rol (id_rol).
