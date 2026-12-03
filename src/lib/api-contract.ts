@@ -22,10 +22,10 @@ export const apiContract: { verified: boolean; endpoints: Record<Endpoint, strin
   endpoints: {
     // Catálogo público y autenticación. apiRequest antepone la base configurada (por defecto, /api).
     packages: '/paquetes', package: '/paquetes/:id', categories: '/categorias', hotels: '/hoteles',
-    // TB2: la API de la PC4 no tiene autenticación. El registro crea el usuario con POST /usuarios;
-    // no existen /auth/login ni /auth/me, por eso esas operaciones quedan deshabilitadas (null).
+    // TB2: el registro crea el usuario con POST /usuarios. POST /auth/login (añadido al backend en la TB2)
+    // verifica la contraseña y devuelve el usuario. No hay tokens ni /auth/me (null).
     // El validador de la PC3 exige id_rol: el registro consulta GET /roles y asigna el rol de cliente.
-    roles: '/roles', login: null, register: '/usuarios', me: null, reserve: '/reservas', reservations: '/reservas',
+    roles: '/roles', login: '/auth/login', register: '/usuarios', me: null, reserve: '/reservas', reservations: '/reservas',
     // Los marcadores :id y :packageId se sustituyen con RequestOptions.params.
     // TB2: la API de la PC4 expone el itinerario en /itinerarios y todas las reseñas en /resenas
     // (Reviews.tsx filtra las del paquete por id_paquete).

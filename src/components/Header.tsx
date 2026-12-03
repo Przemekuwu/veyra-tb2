@@ -28,8 +28,8 @@ export function Header({ heroOnHome = false }: { heroOnHome?: boolean }) {
         {session && <NavLink to="/reservas">Mis reservas</NavLink>}
         {session && <NavLink to="/perfil">Mi perfil</NavLink>}
         {session?.user.role === 'administrador' && <NavLink to="/admin">Administración</NavLink>}
-        <span className="mobile-account">{session ? <button className="text-button" onClick={() => setSession(null)}>Cerrar sesión</button> : <Link to="/registro">Crear cuenta</Link>}</span>
+        <span className="mobile-account">{session ? <button className="text-button" onClick={() => setSession(null)}>Cerrar sesión</button> : <Link to="/ingresar">Iniciar sesión</Link>}</span>
       </nav>
-      <div className="header-account">{session ? <button className="account-button" onClick={() => setSession(null)} aria-label="Cerrar sesión"><span>{session.user.name.split(' ')[0]}</span><SignOutIcon size={19} /></button> : <ActionLink to="/registro" className="button-white button-small">Tu próximo viaje</ActionLink>}</div>
+      <div className="header-account">{session ? <button className="account-button" onClick={() => setSession(null)} aria-label="Cerrar sesión"><span>{session.user.name.split(' ')[0]}</span><SignOutIcon size={19} /></button> : <ActionLink to="/ingresar" className="button-white button-small">Tu próximo viaje</ActionLink>}</div>
     </header>;
 }

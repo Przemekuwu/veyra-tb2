@@ -11,6 +11,14 @@ const hash = (pwd) => {
   return `${salt}:${crypto.scryptSync(String(pwd), salt, 32).toString("hex")}`;
 };
 const SIN_PASSWORD = { projection: { password: 0 } };
+// Comprueba una contraseña contra el formato "sal:hash" que genera hash() (scrypt de 32 bytes).
+// timingSafeEqual compara en tiempo constante para no filtrar información por el tiempo de respuesta.
+const verificar = (pwd, guardado) => {
+  const [salt, hex] = String(guardado ?? "").split(":");
+  if (!salt || !hex || hex.length !== 64) return false;
+  const esperado = Buffer.from(hex, "hex");
+  return crypto.timingSafeEqual(crypto.scryptSync(String(pwd), salt, 32), esperado);
+};
 
 // ----- Conversión de tipos para cumplir los validadores $jsonSchema de la PC3 -----
 function aPaquete(b) {
@@ -172,6 +180,21 @@ export default (db) => {
       res.status(201).json({ mensaje: "Usuario registrado con éxito", usuario: await usuarios.findOne({ _id: r.insertedId }, SIN_PASSWORD) });
     } catch (error) {
       res.status(400).json({ error: error.message });
+    }
+  });
+  // TB2: inicio de sesión. Busca el usuario por email y verifica la contraseña cifrada.
+  // Responde el usuario sin la contraseña; el mismo mensaje para email o contraseña incorrectos.
+  router.post("/auth/login", async (req, res) => {
+    const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
+    if (!email || !password) return res.status(400).json({ error: "Escribe tu correo y contraseña." });
+    try {
+      const usuario = await usuarios.findOne({ email });
+      if (!usuario || !verificar(password, usuario.password)) return res.status(401).json({ error: "Correo o contraseña incorrectos." });
+      const { password: _omitida, ...sinPassword } = usuario;
+      res.json({ mensaje: "Inicio de sesión correcto", usuario: sinPassword });
+    } catch (error) {
+      res.status(500).json({ error: "No se pudo iniciar sesión." });
     }
   });
   router.get("/usuarios", async (req, res) => res.json(await usuarios.find({}, SIN_PASSWORD).sort({ _id: -1 }).toArray()));
