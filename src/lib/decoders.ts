@@ -1,5 +1,5 @@
 import { destinationImage } from './destination-images';
-import type { Category, EntityId, Hotel, Page, Payment, Reservation, ReservationSummary, Review, Session, TravelPackage, User } from './domain';
+import { REACTION_TYPES, type Category, type EntityId, type Hotel, type Page, type Payment, type Reaction, type Reservation, type ReservationSummary, type Review, type Session, type TravelPackage, type User } from './domain';
 
 // Convierte respuestas del contrato Swagger en los modelos usados por los componentes.
 // Cambia el mapeo de campos aquí si cambia la API; no omitas las validaciones de datos externos.
@@ -186,5 +186,15 @@ export function decodeReview(value: unknown): Review {
   const item = unwrap(value, 'resena');
   const rating = integer(item.calificacion);
   if (rating < 1 || rating > 5) throw new Error('El servidor devolvió una valoración inválida.');
-  return { id: idOf(item, 'id_resena'), authorId: item.id_usuario === undefined ? null : entityId(item.id_usuario), authorName: optionalText(item.nombre_usuario) || null, rating, text: optionalText(item.comentario) };
+  return { id: idOf(item, 'id_resena'), authorId: item.id_usuario === undefined ? null : entityId(item.id_usuario), authorName: optionalText(item.nombre_usuario) || null, rating, text: optionalText(item.comentario), reactions: decodeReactions(item.reacciones) };
+}
+// Lee las reacciones de una reseña; ignora entradas con tipo desconocido o sin usuario.
+export function decodeReactions(value: unknown): Reaction[] {
+  const list = Array.isArray(value) ? value : value && typeof value === 'object' && Array.isArray((value as { reacciones?: unknown }).reacciones) ? (value as { reacciones: unknown[] }).reacciones : [];
+  return list.flatMap(raw => {
+    if (!raw || typeof raw !== 'object') return [];
+    const item = raw as Record<string, unknown>;
+    const type = REACTION_TYPES.find(option => option === item.tipo);
+    return type && (typeof item.id_usuario === 'string' || typeof item.id_usuario === 'number') ? [{ type, userId: item.id_usuario }] : [];
+  });
 }

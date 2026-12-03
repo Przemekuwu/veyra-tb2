@@ -834,3 +834,12 @@ dd { margin: 0; text-align: right; }
 @media (forced-colors: active) {
   .button, .arrow-badge, .status-pill, .notice, input, select, textarea { border: 1px solid ButtonText; }
 }
+
+/* TB2: reacciones a las reseñas */
+.review-reactions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.review-reactions .reaction { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; border: 1px solid #ffffff22; background: #ffffff0d; color: inherit; font-size: .9rem; cursor: pointer; transition: background .15s, border-color .15s; }
+.review-reactions .reaction small { font-size: .72rem; color: #c0cdda; }
+.review-reactions .reaction:hover:not(:disabled) { background: #ffffff1f; }
+.review-reactions .reaction.active { border-color: #b3dffc; background: #b3dffc26; }
+.review-reactions .reaction:disabled { cursor: default; opacity: .75; }
+.review-reactions .reaction:focus-visible { outline: 2px solid #b3dffc; outline-offset: 2px; }

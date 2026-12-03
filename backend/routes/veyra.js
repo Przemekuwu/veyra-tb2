@@ -98,6 +98,9 @@ export default (db) => {
   const hoteles = db.collection("hoteles");
   const reservas = db.collection("reservas");
   const resenas = db.collection("resenas");
+  // TB2: reacciones de los usuarios a las reseñas (una por usuario y reseña).
+  const reacciones = db.collection("reacciones");
+  const TIPOS_REACCION = ["me_gusta", "me_encanta", "me_divierte", "me_asombra"];
 
   // Rutas comunes de UPDATE y DELETE por id para cada colección
   const actualizar = (col, convertir, nombre, opciones = {}) => async (req, res) => {
@@ -258,8 +261,14 @@ export default (db) => {
     { $match: filtro },
     { $lookup: { from: "usuarios", localField: "id_usuario", foreignField: "_id", as: "u" } },
     { $lookup: { from: "paquetes_turisticos", localField: "id_paquete", foreignField: "_id", as: "p" } },
-    { $addFields: { nombre_usuario: { $first: "$u.nombre" }, titulo_paquete: { $first: "$p.titulo" } } },
-    { $project: { u: 0, p: 0 } },
+    { $lookup: { from: "reacciones", localField: "_id", foreignField: "id_resena", as: "r" } },
+    {
+      $addFields: {
+        nombre_usuario: { $first: "$u.nombre" }, titulo_paquete: { $first: "$p.titulo" },
+        reacciones: { $map: { input: "$r", as: "x", in: { tipo: "$$x.tipo", id_usuario: "$$x.id_usuario" } } },
+      },
+    },
+    { $project: { u: 0, p: 0, r: 0 } },
     { $sort: { _id: -1 } },
   ];
   router.get("/resenas", async (req, res) => res.json(await resenas.aggregate(resenasDetalle({})).toArray()));
@@ -270,7 +279,34 @@ export default (db) => {
     rows.length ? res.json(rows[0]) : res.status(404).json({ error: "No encontrado" });
   });
   router.put("/resenas/:id", actualizar(resenas, aResena, "Reseña"));
-  router.delete("/resenas/:id", eliminar(resenas, "Reseña"));
+  // Al eliminar una reseña también se eliminan sus reacciones.
+  router.delete("/resenas/:id", async (req, res) => {
+    const id = oid(req.params.id);
+    if (id) await reacciones.deleteMany({ id_resena: id });
+    return eliminar(resenas, "Reseña")(req, res);
+  });
+  // TB2: reaccionar a una reseña. La misma reacción otra vez la quita; otra distinta la reemplaza.
+  // Responde la lista actualizada de reacciones de esa reseña.
+  router.post("/resenas/:id/reacciones", async (req, res) => {
+    const id = oid(req.params.id);
+    const usuario = oid(req.body?.id_usuario);
+    const tipo = req.body?.tipo;
+    if (!id || !usuario) return res.status(400).json({ error: "id inválido" });
+    if (!TIPOS_REACCION.includes(tipo)) return res.status(400).json({ error: "Tipo de reacción no válido" });
+    try {
+      if (!(await resenas.findOne({ _id: id }, { projection: { _id: 1 } }))) return res.status(404).json({ error: "Reseña no encontrada" });
+      if (!(await usuarios.findOne({ _id: usuario }, { projection: { _id: 1 } }))) return res.status(404).json({ error: "Usuario no encontrado" });
+      const filtro = { id_resena: id, id_usuario: usuario };
+      const actual = await reacciones.findOne(filtro);
+      const quitar = actual?.tipo === tipo;
+      if (quitar) await reacciones.deleteOne(filtro);
+      else await reacciones.updateOne(filtro, { $set: { tipo, fecha: new Date() } }, { upsert: true });
+      const lista = await reacciones.find({ id_resena: id }, { projection: { _id: 0, tipo: 1, id_usuario: 1 } }).toArray();
+      res.json({ mensaje: quitar ? "Reacción quitada" : "Reacción guardada", reacciones: lista });
+    } catch (error) {
+      res.status(500).json({ error: "No se pudo guardar la reacción." });
+    }
+  });
 
   return router;
 };

@@ -51,7 +51,10 @@ export interface Reservation extends ReservationSummary {
   payments: Payment[];
 }
 export interface Payment { id: EntityId; reservationId: EntityId; amount: number; method: string; status: string }
-export interface Review { id: EntityId; authorId: EntityId | null; authorName: string | null; rating: number; text: string }
+export const REACTION_TYPES = ['me_gusta', 'me_encanta', 'me_divierte', 'me_asombra'] as const;
+export type ReactionType = typeof REACTION_TYPES[number];
+export interface Reaction { type: ReactionType; userId: EntityId }
+export interface Review { id: EntityId; authorId: EntityId | null; authorName: string | null; rating: number; text: string; reactions: Reaction[] }
 // total desconocido se conserva como null para no confundirlo con un catálogo vacío.
 export interface Page<T> { items: T[]; limit: number; offset: number; total: number | null }
 
