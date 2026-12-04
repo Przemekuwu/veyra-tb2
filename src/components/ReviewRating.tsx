@@ -31,7 +31,7 @@ export function StarRating({ initialValue = 0, disabled = false }: { initialValu
       {values.map(value => <label key={value} className={`star-choice ${value <= preview ? 'star-selected' : ''}`}
         onMouseEnter={() => { if (!disabled) setHovered(value); }}>
         <input type="radio" name="calificacion" value={value} checked={rating === value} required
-          aria-label={value === 1 ? '1 estrella' : `${value} estrellas`} aria-describedby={descriptionId}
+          aria-label={value === 3 ? '3 estrella' : `${value} estrellas`} aria-describedby={descriptionId}
           onChange={() => setRating(value)} />
         <StarIcon size={32} weight={value <= preview ? 'fill' : 'regular'} aria-hidden="true" />
       </label>)}
