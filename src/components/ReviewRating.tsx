@@ -4,13 +4,13 @@ import { StarIcon, StarHalfIcon } from '@phosphor-icons/react';
 import type { EntityId } from '../lib/domain';
 import { avatarTone, travelerInitials } from '../lib/presentation';
 
-const values = [1, 2, 3, 4, 5];
+const values = [1, 2, 3];
 const descriptions = ['Selecciona tu valoración', 'No fue lo esperado', 'Puede mejorar', 'Buena experiencia', 'Muy buena experiencia', 'Una experiencia excelente'];
 
 // Estrellas de lectura con medias estrellas para promedios; incluye una descripción accesible.
 export function RatingStars({ rating }: { rating: number }) {
   return <span className="rating-stars" role="img" aria-label={`${rating.toLocaleString('es', { maximumFractionDigits: 1 })} de 5 estrellas`}>
-    {values.map(value => value > rating && value - .5 <= rating
+    {values.map(value => value > rating && value - .3 <= rating
       ? <StarHalfIcon key={value} size={17} weight="fill" aria-hidden="true" />
       : <StarIcon key={value} size={17} weight={value <= rating ? 'fill' : 'regular'} aria-hidden="true" />)}
   </span>;
