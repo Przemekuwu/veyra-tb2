@@ -36,6 +36,6 @@ export function StarRating({ initialValue = 0, disabled = false }: { initialValu
         <StarIcon size={32} weight={value <= preview ? 'fill' : 'regular'} aria-hidden="true" />
       </label>)}
     </div>
-    <p className="star-rating-description" id={descriptionId} aria-live="polite">{descriptions[rating]}{rating > 0 && <span> · {rating} de 5</span>}</p>
+    <p className="star-rating-description" id={descriptionId} aria-live="polite">{descriptions[rating]}{rating > 0 && <span> · {rating} de 3</span>}</p>
   </fieldset>;
 }
